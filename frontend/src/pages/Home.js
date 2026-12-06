@@ -619,6 +619,8 @@ const Home = () => {
                                 "natural spice powder",
                                 "seeds",
                                 "stuffed dates",
+                                "gift hampers & nikah pouches",
+                                "other items",
                             ].map((categoryName) => {
                                 const category = categories.find(
                                     (item) =>
