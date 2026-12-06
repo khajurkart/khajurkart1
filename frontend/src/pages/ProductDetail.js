@@ -4,6 +4,7 @@ import axios from 'axios';
 import {
     ShoppingCart,
     ChevronLeft,
+    ChevronRight,
     Star,
     Loader2,
     Package,
@@ -610,6 +611,185 @@ const ReviewsSection = ({ productId, reviews, onRefresh }) => {
     );
 };
 
+// ─── Product Image Gallery ─────────────────────────────────────────────────────
+
+const ProductImageGallery = ({ product }) => {
+    const galleryImages = useMemo(() => {
+        const list = [];
+        const seen = new Set();
+
+        const primary = typeof product?.image === 'string' ? product.image.trim() : '';
+        if (primary) {
+            seen.add(primary);
+            list.push(primary);
+        }
+
+        if (Array.isArray(product?.images)) {
+            for (const url of product.images) {
+                if (typeof url === 'string') {
+                    const trimmed = url.trim();
+                    if (trimmed && !seen.has(trimmed)) {
+                        seen.add(trimmed);
+                        list.push(trimmed);
+                    }
+                }
+            }
+        }
+
+        return list;
+    }, [product?.image, product?.images]);
+
+    const [activeIndex, setActiveIndex] = useState(0);
+    const [failedUrls, setFailedUrls] = useState({});
+    const [fadeIn, setFadeIn] = useState(true);
+
+    useEffect(() => {
+        setActiveIndex(0);
+        setFailedUrls({});
+    }, [product?.id]);
+
+    const total = galleryImages.length;
+    const safeIndex = total > 0 ? Math.min(activeIndex, total - 1) : 0;
+    const currentUrl = galleryImages[safeIndex] || '';
+
+    const selectIndex = useCallback((nextIdx) => {
+        setFadeIn(false);
+        setTimeout(() => {
+            setActiveIndex(nextIdx);
+            setFadeIn(true);
+        }, 120);
+    }, []);
+
+    const handlePrev = useCallback(() => {
+        if (total <= 1) return;
+        selectIndex((safeIndex - 1 + total) % total);
+    }, [safeIndex, total, selectIndex]);
+
+    const handleNext = useCallback(() => {
+        if (total <= 1) return;
+        selectIndex((safeIndex + 1) % total);
+    }, [safeIndex, total, selectIndex]);
+
+    return (
+        <div className="space-y-4" data-testid="product-image-gallery">
+            {/* Main Image Container */}
+            <div
+                className="relative bg-khajur-cream flex items-center justify-center p-6 sm:p-10 border border-khajur-border overflow-hidden group min-h-[300px] sm:min-h-[420px]"
+                style={{ borderRadius: '16px' }}
+            >
+                {!currentUrl || failedUrls[currentUrl] ? (
+                    <div className="flex flex-col items-center gap-3 text-khajur-dark/25 py-12">
+                        <ImageOff className="w-16 h-16" />
+                        <p className="text-sm">Image unavailable</p>
+                    </div>
+                ) : (
+                    <img
+                        key={currentUrl}
+                        src={currentUrl}
+                        alt={`${product.name} — view ${safeIndex + 1}`}
+                        onError={() =>
+                            setFailedUrls((prev) => ({ ...prev, [currentUrl]: true }))
+                        }
+                        className={`w-full max-h-[460px] object-contain transition-all duration-300 ${
+                            fadeIn ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.98]'
+                        }`}
+                        data-testid="gallery-main-image"
+                    />
+                )}
+
+                {/* Previous / Next Navigation Arrows */}
+                {total > 1 && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={handlePrev}
+                            className="
+                                absolute left-3 top-1/2 -translate-y-1/2
+                                w-9 h-9 sm:w-10 sm:h-10 bg-white/90 hover:bg-white
+                                border border-khajur-border text-khajur-primary hover:text-khajur-gold
+                                flex items-center justify-center shadow-md
+                                transition-all sm:opacity-80 sm:group-hover:opacity-100
+                            "
+                            style={{ borderRadius: '999px' }}
+                            aria-label="Previous image"
+                            data-testid="gallery-prev-button"
+                        >
+                            <ChevronLeft className="w-5 h-5" />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleNext}
+                            className="
+                                absolute right-3 top-1/2 -translate-y-1/2
+                                w-9 h-9 sm:w-10 sm:h-10 bg-white/90 hover:bg-white
+                                border border-khajur-border text-khajur-primary hover:text-khajur-gold
+                                flex items-center justify-center shadow-md
+                                transition-all sm:opacity-80 sm:group-hover:opacity-100
+                            "
+                            style={{ borderRadius: '999px' }}
+                            aria-label="Next image"
+                            data-testid="gallery-next-button"
+                        >
+                            <ChevronRight className="w-5 h-5" />
+                        </button>
+
+                        {/* Counter Pill */}
+                        <span
+                            className="
+                                absolute bottom-3 right-3 px-2.5 py-1
+                                bg-khajur-primary/85 text-khajur-cream
+                                text-[11px] font-semibold tracking-wide backdrop-blur-sm
+                            "
+                            style={{ borderRadius: '999px' }}
+                        >
+                            {safeIndex + 1} / {total}
+                        </span>
+                    </>
+                )}
+            </div>
+
+            {/* Clickable Thumbnails */}
+            {total > 1 && (
+                <div
+                    className="flex items-center gap-2.5 overflow-x-auto pb-1 sm:flex-wrap"
+                    data-testid="gallery-thumbnails"
+                >
+                    {galleryImages.map((url, index) => {
+                        const isActive = index === safeIndex;
+                        return (
+                            <button
+                                key={`${url}-${index}`}
+                                type="button"
+                                onClick={() => index !== safeIndex && selectIndex(index)}
+                                className={`
+                                    relative w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 overflow-hidden
+                                    bg-khajur-cream transition-all duration-200
+                                    ${isActive
+                                        ? 'border-2 border-khajur-gold ring-2 ring-khajur-gold/25 opacity-100 shadow-sm'
+                                        : 'border border-khajur-border opacity-65 hover:opacity-100 hover:border-khajur-gold/60'
+                                    }
+                                `}
+                                style={{ borderRadius: '10px' }}
+                                aria-label={`View image ${index + 1} of ${total}`}
+                                aria-current={isActive ? 'true' : undefined}
+                                data-testid={`gallery-thumb-${index}`}
+                            >
+                                <img
+                                    src={url}
+                                    alt={`${product.name} thumbnail ${index + 1}`}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => { e.currentTarget.style.opacity = '0.25'; }}
+                                />
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const ProductDetail = () => {
@@ -627,7 +807,6 @@ const ProductDetail = () => {
     const [quantity, setQuantity] = useState(1);
     const [activeTab, setActiveTab] = useState('description');
     const [loading, setLoading] = useState(true);
-    const [imgError, setImgError] = useState(false);
 
     // ── Data Fetching ──────────────────────────────────────────────────────────
 
@@ -819,22 +998,8 @@ const ProductDetail = () => {
                 {/* ── Product Hero ─────────────────────────────────────────────────── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-6">
 
-                    {/* Image */}
-                    <div className="bg-khajur-cream flex items-center justify-center p-10 border border-khajur-border">
-                        {imgError ? (
-                            <div className="flex flex-col items-center gap-3 text-khajur-dark/20">
-                                <ImageOff className="w-16 h-16" />
-                                <p className="text-sm">Image unavailable</p>
-                            </div>
-                        ) : (
-                            <img
-                                src={product.image}
-                                alt={product.name}
-                                onError={() => setImgError(true)}
-                                className="w-full max-h-[480px] object-contain"
-                            />
-                        )}
-                    </div>
+                    {/* Image Gallery */}
+                    <ProductImageGallery product={product} />
 
                     {/* Info */}
                     <div className="flex flex-col">
