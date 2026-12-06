@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import {
     Plus, Edit, Trash2, ChevronLeft, ToggleLeft, ToggleRight,
     Loader2, X, Package, Search, ImageOff, List, LayoutGrid,
-    RefreshCw, Tag, IndianRupee, Truck, Star, AlertTriangle
+    RefreshCw, Tag, IndianRupee, Truck, Star, AlertTriangle,
+    Upload, GripVertical, ArrowLeft, ArrowRight, Link2, Images
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -13,6 +14,10 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 const PRICE_UPLIFT_RATE = 0.0236;
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ALLOWED_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif)$/i;
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // Profit markup intentionally disabled.
 const EMPTY_SIZE = { weight: '', cost_price: '', original_price: '' };
@@ -24,12 +29,41 @@ const INITIAL_FORM = {
     original_price: '',
     category: '',
     image: '',
+    images: [],
     stock: '',
     featured: false,
     delivery_charge: '',
 };
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
+
+const normalizeImagesList = (primaryImage, imagesArray) => {
+    const seen = new Set();
+    const cleaned = [];
+
+    for (const url of (Array.isArray(imagesArray) ? imagesArray : [])) {
+        if (typeof url === 'string') {
+            const trimmed = url.trim();
+            if (trimmed && !seen.has(trimmed)) {
+                seen.add(trimmed);
+                cleaned.push(trimmed);
+            }
+        }
+    }
+
+    const primary = typeof primaryImage === 'string' ? primaryImage.trim() : '';
+    if (primary) {
+        if (!seen.has(primary)) {
+            cleaned.unshift(primary);
+        } else if (cleaned[0] !== primary) {
+            const idx = cleaned.indexOf(primary);
+            cleaned.splice(idx, 1);
+            cleaned.unshift(primary);
+        }
+    }
+
+    return cleaned;
+};
 
 const capitalizeWords = (value) =>
     value.replace(/\b\w/g, (char) => char.toUpperCase());
@@ -53,50 +87,59 @@ const previewFinalSellingPrice = (value) => {
     return String(roundKhajurKartPrice(beforeRounding));
 };
 
-const buildProductPayload = (formData) => ({
-    ...formData,
-    sizes: formData.sizes.map((size) => {
-        const costPrice    = Number.parseFloat(size.cost_price);
-        const originalPrice =
-            size.original_price !== '' && size.original_price !== null && size.original_price !== undefined
-                ? Number.parseFloat(size.original_price)
-                : null;
-        return {
-            weight: size.weight,
-            cost_price: costPrice,
-            base_original_price: originalPrice,
-            original_price: originalPrice,
-        };
-    }),
-    base_original_price:
-        formData.original_price !== '' && formData.original_price !== null && formData.original_price !== undefined
-            ? Number.parseFloat(formData.original_price)
-            : null,
-    original_price:
-        formData.original_price !== '' && formData.original_price !== null && formData.original_price !== undefined
-            ? Number.parseFloat(formData.original_price)
-            : null,
-    stock:           Number.parseInt(formData.stock, 10),
-    delivery_charge: Number.parseFloat(formData.delivery_charge || 0),
-});
+const buildProductPayload = (formData) => {
+    const cleanedImages = normalizeImagesList(null, formData.images?.length ? formData.images : [formData.image]);
+    return {
+        ...formData,
+        image:  cleanedImages[0] || '',
+        images: cleanedImages,
+        sizes: formData.sizes.map((size) => {
+            const costPrice    = Number.parseFloat(size.cost_price);
+            const originalPrice =
+                size.original_price !== '' && size.original_price !== null && size.original_price !== undefined
+                    ? Number.parseFloat(size.original_price)
+                    : null;
+            return {
+                weight: size.weight,
+                cost_price: costPrice,
+                base_original_price: originalPrice,
+                original_price: originalPrice,
+            };
+        }),
+        base_original_price:
+            formData.original_price !== '' && formData.original_price !== null && formData.original_price !== undefined
+                ? Number.parseFloat(formData.original_price)
+                : null,
+        original_price:
+            formData.original_price !== '' && formData.original_price !== null && formData.original_price !== undefined
+                ? Number.parseFloat(formData.original_price)
+                : null,
+        stock:           Number.parseInt(formData.stock, 10),
+        delivery_charge: Number.parseFloat(formData.delivery_charge || 0),
+    };
+};
 
-const productToForm = (product) => ({
-    name:           product.name        || '',
-    description:    product.description || '',
-    sizes: product.sizes?.length
-        ? product.sizes.map((size) => ({
-            weight:         size.weight || '',
-            cost_price:     size.cost_price ?? '',
-            original_price: size.base_original_price ?? size.original_price ?? '',
-        }))
-        : [{ ...EMPTY_SIZE }],
-    original_price:  product.base_original_price ?? product.original_price ?? '',
-    category:        product.category       || '',
-    image:           product.image          || '',
-    stock:           product.stock          ?? 0,
-    featured:        Boolean(product.featured),
-    delivery_charge: product.delivery_charge ?? '',
-});
+const productToForm = (product) => {
+    const orderedImages = normalizeImagesList(product.image, product.images);
+    return {
+        name:           product.name        || '',
+        description:    product.description || '',
+        sizes: product.sizes?.length
+            ? product.sizes.map((size) => ({
+                weight:         size.weight || '',
+                cost_price:     size.cost_price ?? '',
+                original_price: size.base_original_price ?? size.original_price ?? '',
+            }))
+            : [{ ...EMPTY_SIZE }],
+        original_price:  product.base_original_price ?? product.original_price ?? '',
+        category:        product.category       || '',
+        image:           orderedImages[0]       || '',
+        images:          orderedImages,
+        stock:           product.stock          ?? 0,
+        featured:        Boolean(product.featured),
+        delivery_charge: product.delivery_charge ?? '',
+    };
+};
 
 // ─── Form Field Wrapper ────────────────────────────────────────────────────────
 
@@ -195,9 +238,364 @@ const SizeRow = ({ item, index, onChange, onRemove, canRemove }) => {
     );
 };
 
+// ─── Multi-Image Manager (Upload, URL, Drag & Drop, Primary Selection) ────────
+
+const ProductImagesManager = ({ images, onChangeImages, token }) => {
+    const fileInputRef = useRef(null);
+    const [urlInput, setUrlInput] = useState('');
+    const [uploading, setUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [dragIndex, setDragIndex] = useState(null);
+    const [dragOverIndex, setDragOverIndex] = useState(null);
+    const [isFileDragging, setIsFileDragging] = useState(false);
+
+    const handleFilesSelected = async (fileList) => {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        const validFiles = [];
+        for (const file of files) {
+            const validType = ALLOWED_IMAGE_TYPES.includes(file.type) || ALLOWED_IMAGE_EXT_RE.test(file.name);
+            if (!validType) {
+                toast.error(`"${file.name}" is not a supported image format (JPG, PNG, WEBP, GIF).`);
+                continue;
+            }
+            if (file.size > MAX_IMAGE_SIZE_BYTES) {
+                toast.error(`"${file.name}" exceeds the 5 MB file size limit.`);
+                continue;
+            }
+            validFiles.push(file);
+        }
+
+        if (!validFiles.length) return;
+
+        const payload = new FormData();
+        validFiles.forEach((file) => payload.append('files', file));
+
+        setUploading(true);
+        setUploadProgress(0);
+        try {
+            const { data } = await axios.post(`${API}/admin/products/upload-images`, payload, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'multipart/form-data',
+                },
+                onUploadProgress: (progressEvent) => {
+                    if (progressEvent.total) {
+                        const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                        setUploadProgress(pct);
+                    }
+                },
+            });
+
+            const uploadedUrls = Array.isArray(data?.urls) ? data.urls : [];
+            if (uploadedUrls.length) {
+                const merged = normalizeImagesList(null, [...images, ...uploadedUrls]);
+                onChangeImages(merged);
+                toast.success(`${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} uploaded.`);
+            }
+        } catch (error) {
+            console.error('Image upload failed:', error);
+            toast.error(error.response?.data?.detail || 'Failed to upload images. Please try again.');
+        } finally {
+            setUploading(false);
+            setUploadProgress(0);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+    };
+
+    const handleAddUrl = () => {
+        const trimmed = urlInput.trim();
+        if (!trimmed) return;
+        if (!/^https?:\/\//i.test(trimmed) && !trimmed.startsWith('/')) {
+            toast.error('Enter a valid image URL starting with https:// or http://');
+            return;
+        }
+        if (images.includes(trimmed)) {
+            toast.info('This image is already in the gallery.');
+            setUrlInput('');
+            return;
+        }
+        onChangeImages([...images, trimmed]);
+        setUrlInput('');
+    };
+
+    const setAsPrimary = (index) => {
+        if (index === 0) return;
+        const next = [...images];
+        const [selected] = next.splice(index, 1);
+        next.unshift(selected);
+        onChangeImages(next);
+        toast.success('Primary product image updated.');
+    };
+
+    const removeImage = (index) => {
+        const next = images.filter((_, i) => i !== index);
+        onChangeImages(next);
+    };
+
+    const moveImage = (index, direction) => {
+        const target = index + direction;
+        if (target < 0 || target >= images.length) return;
+        const next = [...images];
+        const [moved] = next.splice(index, 1);
+        next.splice(target, 0, moved);
+        onChangeImages(next);
+    };
+
+    const handleDragStart = (index) => setDragIndex(index);
+    const handleDragOver = (e, index) => {
+        e.preventDefault();
+        if (dragOverIndex !== index) setDragOverIndex(index);
+    };
+    const handleDrop = (dropIndex) => {
+        if (dragIndex === null || dragIndex === dropIndex) {
+            setDragIndex(null);
+            setDragOverIndex(null);
+            return;
+        }
+        const next = [...images];
+        const [moved] = next.splice(dragIndex, 1);
+        next.splice(dropIndex, 0, moved);
+        onChangeImages(next);
+        setDragIndex(null);
+        setDragOverIndex(null);
+    };
+    const handleDragEnd = () => {
+        setDragIndex(null);
+        setDragOverIndex(null);
+    };
+
+    return (
+        <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+                <div>
+                    <p className="text-xs font-bold text-khajur-dark/60 uppercase tracking-wide">
+                        Product Images <span className="text-red-500">*</span>
+                    </p>
+                    <p className="text-xs text-khajur-dark/45">
+                        Upload multiple photos or add URLs. Drag to reorder — the first image is the Primary image.
+                    </p>
+                </div>
+                {images.length > 0 && (
+                    <span
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-khajur-cream border border-khajur-border text-xs font-bold text-khajur-primary flex-shrink-0"
+                        style={{ borderRadius: '999px' }}
+                    >
+                        <Images className="w-3.5 h-3.5 text-khajur-gold" />
+                        {images.length}
+                    </span>
+                )}
+            </div>
+
+            {/* File Dropzone */}
+            <div
+                onDragOver={(e) => { e.preventDefault(); setIsFileDragging(true); }}
+                onDragLeave={() => setIsFileDragging(false)}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    setIsFileDragging(false);
+                    if (e.dataTransfer.files?.length) handleFilesSelected(e.dataTransfer.files);
+                }}
+                onClick={() => !uploading && fileInputRef.current?.click()}
+                className={`border-2 border-dashed p-5 text-center cursor-pointer transition-all ${
+                    isFileDragging
+                        ? 'border-khajur-gold bg-khajur-gold/10'
+                        : 'border-khajur-border bg-khajur-cream/40 hover:border-khajur-gold/70 hover:bg-khajur-cream/70'
+                }`}
+                style={{ borderRadius: '12px' }}
+                data-testid="product-images-dropzone"
+            >
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={(e) => handleFilesSelected(e.target.files)}
+                    className="hidden"
+                    data-testid="product-images-file-input"
+                />
+                <div className="flex flex-col items-center gap-2">
+                    <div
+                        className="w-10 h-10 bg-white border border-khajur-border flex items-center justify-center shadow-sm"
+                        style={{ borderRadius: '999px' }}
+                    >
+                        {uploading ? (
+                            <Loader2 className="w-5 h-5 animate-spin text-khajur-gold" />
+                        ) : (
+                            <Upload className="w-5 h-5 text-khajur-gold" />
+                        )}
+                    </div>
+                    <p className="text-sm font-semibold text-khajur-primary">
+                        {uploading ? `Uploading images… ${uploadProgress}%` : 'Click to select or drag & drop multiple images'}
+                    </p>
+                    <p className="text-xs text-khajur-dark/45">
+                        JPG, PNG, WEBP, GIF · Max 5 MB per image
+                    </p>
+                </div>
+
+                {/* Upload progress bar */}
+                {uploading && (
+                    <div className="mt-3 max-w-xs mx-auto bg-white border border-khajur-border h-2 rounded-full overflow-hidden">
+                        <div
+                            className="h-full bg-khajur-gold transition-all duration-200"
+                            style={{ width: `${uploadProgress}%` }}
+                        />
+                    </div>
+                )}
+            </div>
+
+            {/* Add Image by URL */}
+            <div className="flex gap-2">
+                <div className="relative flex-1">
+                    <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-khajur-dark/30 pointer-events-none" />
+                    <input
+                        type="url"
+                        value={urlInput}
+                        onChange={(e) => setUrlInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddUrl();
+                            }
+                        }}
+                        placeholder="Or paste an image URL (https://…)"
+                        className={`${inputCls} pl-9`}
+                        style={{ borderRadius: '10px' }}
+                        data-testid="product-image-input"
+                    />
+                </div>
+                <button
+                    type="button"
+                    onClick={handleAddUrl}
+                    className="px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold uppercase tracking-wide hover:bg-khajur-primary/90 transition-colors flex-shrink-0"
+                    style={{ borderRadius: '10px' }}
+                    data-testid="add-image-url-button"
+                >
+                    Add URL
+                </button>
+            </div>
+
+            {/* Preview Gallery */}
+            {images.length > 0 && (
+                <div
+                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-1"
+                    data-testid="product-images-preview-grid"
+                >
+                    {images.map((url, index) => {
+                        const isPrimary = index === 0;
+                        const isDropTarget = dragOverIndex === index && dragIndex !== index;
+
+                        return (
+                            <div
+                                key={`${url}-${index}`}
+                                draggable
+                                onDragStart={() => handleDragStart(index)}
+                                onDragOver={(e) => handleDragOver(e, index)}
+                                onDrop={() => handleDrop(index)}
+                                onDragEnd={handleDragEnd}
+                                className={`group relative border bg-white overflow-hidden transition-all cursor-grab active:cursor-grabbing ${
+                                    isPrimary
+                                        ? 'border-khajur-gold ring-2 ring-khajur-gold/30'
+                                        : isDropTarget
+                                            ? 'border-khajur-primary border-dashed scale-[1.02]'
+                                            : 'border-khajur-border hover:border-khajur-gold/60'
+                                }`}
+                                style={{ borderRadius: '12px' }}
+                                data-testid={`preview-image-${index}`}
+                            >
+                                {/* Thumbnail */}
+                                <div className="aspect-square bg-khajur-cream/50 overflow-hidden relative">
+                                    <img
+                                        src={url}
+                                        alt={`Product ${index + 1}`}
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => { e.currentTarget.style.opacity = '0.25'; }}
+                                    />
+
+                                    {/* Drag handle badge */}
+                                    <div
+                                        className="absolute top-1.5 left-1.5 bg-black/50 text-white p-1 backdrop-blur-sm"
+                                        style={{ borderRadius: '6px' }}
+                                        title="Drag to reorder"
+                                    >
+                                        <GripVertical className="w-3.5 h-3.5" />
+                                    </div>
+
+                                    {/* Remove button */}
+                                    <button
+                                        type="button"
+                                        onClick={() => removeImage(index)}
+                                        className="absolute top-1.5 right-1.5 w-6 h-6 bg-red-500 text-white hover:bg-red-600 flex items-center justify-center shadow-sm transition-colors"
+                                        style={{ borderRadius: '999px' }}
+                                        aria-label={`Remove image ${index + 1}`}
+                                        data-testid={`remove-image-${index}`}
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+
+                                    {/* Primary badge */}
+                                    {isPrimary && (
+                                        <span
+                                            className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-0.5 bg-khajur-gold text-khajur-primary text-[10px] font-bold uppercase tracking-wide shadow-sm"
+                                            style={{ borderRadius: '999px' }}
+                                        >
+                                            <Star className="w-2.5 h-2.5 fill-khajur-primary" />
+                                            Primary
+                                        </span>
+                                    )}
+                                </div>
+
+                                {/* Card Footer Controls */}
+                                <div className="p-2 flex items-center justify-between gap-1 bg-white border-t border-khajur-border/50">
+                                    {!isPrimary ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setAsPrimary(index)}
+                                            className="text-[10px] font-bold text-khajur-primary hover:text-khajur-gold transition-colors truncate"
+                                            data-testid={`set-primary-${index}`}
+                                        >
+                                            Set Primary
+                                        </button>
+                                    ) : (
+                                        <span className="text-[10px] font-bold text-khajur-gold uppercase">
+                                            Main Photo
+                                        </span>
+                                    )}
+
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => moveImage(index, -1)}
+                                            disabled={index === 0}
+                                            className="p-1 text-khajur-dark/50 hover:text-khajur-primary disabled:opacity-25"
+                                            aria-label="Move left"
+                                        >
+                                            <ArrowLeft className="w-3 h-3" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => moveImage(index, 1)}
+                                            disabled={index === images.length - 1}
+                                            className="p-1 text-khajur-dark/50 hover:text-khajur-primary disabled:opacity-25"
+                                            aria-label="Move right"
+                                        >
+                                            <ArrowRight className="w-3 h-3" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
 // ─── Product Add/Edit Modal ────────────────────────────────────────────────────
 
-const ProductModal = ({ editingProduct, formData, setFormData, categories, onSubmit, onClose, saving }) => {
+const ProductModal = ({ editingProduct, formData, setFormData, categories, onSubmit, onClose, saving, token }) => {
     const updateField = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
 
     const updateSize = (index, field, value) => {
@@ -207,6 +605,14 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
 
     const removeSize = (index) => updateField('sizes', formData.sizes.filter((_, i) => i !== index));
     const addSize    = ()      => updateField('sizes', [...formData.sizes, { ...EMPTY_SIZE }]);
+
+    const updateImages = (nextImages) => {
+        setFormData((prev) => ({
+            ...prev,
+            images: nextImages,
+            image: nextImages[0] || '',
+        }));
+    };
 
     return (
         <div
@@ -375,28 +781,12 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
                         </div>
                     </div>
 
-                    {/* Image URL */}
-                    <FormField label="Image URL" required>
-                        <input
-                            type="url"
-                            required
-                            value={formData.image}
-                            onChange={(e) => updateField('image', e.target.value)}
-                            placeholder="https://example.com/image.jpg"
-                            className={inputCls}
-                            style={{ borderRadius: '10px' }}
-                            data-testid="product-image-input"
-                        />
-                        {formData.image && (
-                            <img
-                                src={formData.image}
-                                alt="Product preview"
-                                className="mt-2 w-24 h-24 object-cover border border-khajur-border"
-                                style={{ borderRadius: '10px' }}
-                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                        )}
-                    </FormField>
+                    {/* Multi-Image Manager */}
+                    <ProductImagesManager
+                        images={formData.images || []}
+                        onChangeImages={updateImages}
+                        token={token}
+                    />
 
                     {/* Featured Toggle */}
                     <label
@@ -449,8 +839,10 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
 // ─── Mobile Product Card ───────────────────────────────────────────────────────
 
 const MobileProductCard = ({ product, onEdit, onDelete, onToggleStock, deletingId }) => {
-    const inStock   = product.stock > 0;
-    const lowStock  = product.stock > 0 && product.stock < 5;
+    const inStock      = product.stock > 0;
+    const lowStock     = product.stock > 0 && product.stock < 5;
+    const primaryImage = product.images?.[0] || product.image;
+    const extraCount   = (product.images?.length || 0) > 1 ? product.images.length - 1 : 0;
 
     return (
         <div
@@ -460,10 +852,10 @@ const MobileProductCard = ({ product, onEdit, onDelete, onToggleStock, deletingI
             {/* Top image + info row */}
             <div className="flex gap-3 p-4">
                 {/* Product image */}
-                <div className="flex-shrink-0">
-                    {product.image ? (
+                <div className="flex-shrink-0 relative">
+                    {primaryImage ? (
                         <img
-                            src={product.image}
+                            src={primaryImage}
                             alt={product.name}
                             className="w-20 h-20 object-cover border border-khajur-border"
                             style={{ borderRadius: '12px' }}
@@ -476,6 +868,14 @@ const MobileProductCard = ({ product, onEdit, onDelete, onToggleStock, deletingI
                         >
                             <ImageOff className="w-6 h-6 text-khajur-dark/30" />
                         </div>
+                    )}
+                    {extraCount > 0 && (
+                        <span
+                            className="absolute -bottom-1 -right-1 px-1.5 py-0.5 bg-khajur-primary text-white text-[10px] font-bold shadow-sm"
+                            style={{ borderRadius: '999px' }}
+                        >
+                            +{extraCount}
+                        </span>
                     )}
                 </div>
 
@@ -618,28 +1018,42 @@ const ProductTable = ({ items, showCategoryColumn = true, onEdit, onDelete, onTo
                     </tr>
                 ) : (
                     items.map((product) => {
-                        const lowStock = product.stock > 0 && product.stock < 5;
+                        const lowStock     = product.stock > 0 && product.stock < 5;
+                        const primaryImage = product.images?.[0] || product.image;
+                        const extraCount   = (product.images?.length || 0) > 1 ? product.images.length - 1 : 0;
+
                         return (
                             <tr key={product.id} className="hover:bg-khajur-cream/40 transition-colors align-middle">
 
                                 {/* Image */}
                                 <td className="px-4 py-3.5">
-                                    {product.image ? (
-                                        <img
-                                            src={product.image}
-                                            alt={product.name}
-                                            className="w-14 h-14 object-cover border border-khajur-border"
-                                            style={{ borderRadius: '10px' }}
-                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                        />
-                                    ) : (
-                                        <div
-                                            className="w-14 h-14 bg-khajur-cream flex items-center justify-center border border-khajur-border"
-                                            style={{ borderRadius: '10px' }}
-                                        >
-                                            <ImageOff className="w-5 h-5 text-khajur-dark/30" />
-                                        </div>
-                                    )}
+                                    <div className="relative w-14 h-14">
+                                        {primaryImage ? (
+                                            <img
+                                                src={primaryImage}
+                                                alt={product.name}
+                                                className="w-14 h-14 object-cover border border-khajur-border"
+                                                style={{ borderRadius: '10px' }}
+                                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                            />
+                                        ) : (
+                                            <div
+                                                className="w-14 h-14 bg-khajur-cream flex items-center justify-center border border-khajur-border"
+                                                style={{ borderRadius: '10px' }}
+                                            >
+                                                <ImageOff className="w-5 h-5 text-khajur-dark/30" />
+                                            </div>
+                                        )}
+                                        {extraCount > 0 && (
+                                            <span
+                                                className="absolute -bottom-1 -right-1 px-1.5 py-0.5 bg-khajur-primary text-white text-[9px] font-bold shadow-sm"
+                                                style={{ borderRadius: '999px' }}
+                                                title={`${product.images.length} images`}
+                                            >
+                                                +{extraCount}
+                                            </span>
+                                        )}
+                                    </div>
                                 </td>
 
                                 {/* Name */}
@@ -798,7 +1212,7 @@ const AdminProducts = () => {
 
     // ─── Modal Helpers ─────────────────────────────────────────────────────────
 
-    const openAddModal  = ()        => { setEditingProduct(null); setFormData({ ...INITIAL_FORM, sizes: [{ ...EMPTY_SIZE }] }); setShowModal(true); };
+    const openAddModal  = ()        => { setEditingProduct(null); setFormData({ ...INITIAL_FORM, sizes: [{ ...EMPTY_SIZE }], images: [] }); setShowModal(true); };
     const openEditModal = (product) => { setEditingProduct(product); setFormData(productToForm(product)); setShowModal(true); };
     const closeModal    = ()        => { setShowModal(false); setEditingProduct(null); };
 
@@ -806,6 +1220,12 @@ const AdminProducts = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+
+        const imagesList = normalizeImagesList(null, formData.images?.length ? formData.images : [formData.image]);
+        if (!imagesList.length) {
+            toast.error('Please upload or add at least one product image.');
+            return;
+        }
 
         if (!formData.sizes.length) { toast.error('Add at least one size variant.'); return; }
 
@@ -1021,7 +1441,6 @@ const AdminProducts = () => {
                 ══════════════════════════════════════════════════════════════ */}
                 <div className="md:hidden">
                     {viewMode === 'list' ? (
-                        /* Flat list */
                         <div className="space-y-4">
                             {filteredProducts.length === 0 ? (
                                 <div className="border border-khajur-border bg-white py-16 text-center shadow-sm" style={{ borderRadius: '16px' }}>
@@ -1035,7 +1454,6 @@ const AdminProducts = () => {
                             )}
                         </div>
                     ) : (
-                        /* Category grouped */
                         <div className="space-y-6">
                             {categoryGroups.length === 0 ? (
                                 <div className="border border-khajur-border bg-white py-16 text-center shadow-sm" style={{ borderRadius: '16px' }}>
@@ -1045,7 +1463,6 @@ const AdminProducts = () => {
                             ) : (
                                 categoryGroups.map((group) => (
                                     <div key={group.key}>
-                                        {/* Category header */}
                                         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-khajur-cream border border-khajur-border mb-3" style={{ borderRadius: '12px' }}>
                                             <h2 className="font-serif text-lg font-medium text-khajur-primary">{group.name}</h2>
                                             <span
@@ -1116,6 +1533,7 @@ const AdminProducts = () => {
                     onSubmit={handleSubmit}
                     onClose={closeModal}
                     saving={saving}
+                    token={token}
                 />
             )}
         </div>
