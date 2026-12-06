@@ -414,6 +414,8 @@ class Product(BaseModel):
     price: Optional[float] = None
     description: str
     category: str
+    subcategory: Optional[str] = None
+    product_type: Optional[str] = None
     image: str = ""
     public_id: Optional[str] = None
     images: List[ProductImage] = []
@@ -430,6 +432,8 @@ class ProductCreate(BaseModel):
     description: str
     original_price: Optional[float] = None
     category: str
+    subcategory: Optional[str] = None
+    product_type: Optional[str] = None
     image: Optional[str] = ""
     public_id: Optional[str] = None
     images: List[object] = []
@@ -446,6 +450,8 @@ class ProductUpdate(BaseModel):
     description: Optional[str] = None
     original_price: Optional[float] = None
     category: Optional[str] = None
+    subcategory: Optional[str] = None
+    product_type: Optional[str] = None
     image: Optional[str] = None
     public_id: Optional[str] = None
     images: Optional[List[object]] = None
@@ -2347,6 +2353,48 @@ async def clear_cart(current_user: dict = Depends(get_current_user)):
 # ============ ORDER ROUTES ============
 
 
+def _variation_has_stock(size_data):
+    """True when this size/capacity has its own inventory counter."""
+    return isinstance(size_data, dict) and size_data.get("stock") is not None
+
+
+async def _change_order_item_stock(item, quantity_delta):
+    """Adjust the selected variation stock, falling back to legacy product stock."""
+    product_id = item.get("product_id")
+    selected_size = item.get("size")
+    quantity = int(item.get("quantity", 0))
+    product = await db.products.find_one({"id": product_id}, {"_id": 0, "sizes": 1})
+    sizes = (product or {}).get("sizes") or []
+    if selected_size is None and sizes:
+        selected_size = sizes[0].get("weight")
+    size_data = next(
+        (size for size in sizes if str(size.get("weight", "")) == str(selected_size)),
+        None,
+    )
+    if _variation_has_stock(size_data):
+        if quantity_delta < 0:
+            result = await db.products.update_one(
+                {"id": product_id, "sizes": {"$elemMatch": {"weight": selected_size, "stock": {"$gte": quantity}}}},
+                {"$inc": {"sizes.$.stock": quantity_delta}},
+            )
+        else:
+            result = await db.products.update_one(
+                {"id": product_id, "sizes.weight": selected_size},
+                {"$inc": {"sizes.$.stock": quantity_delta}},
+            )
+    else:
+        if quantity_delta < 0:
+            result = await db.products.update_one(
+                {"id": product_id, "stock": {"$gte": quantity}},
+                {"$inc": {"stock": quantity_delta}},
+            )
+        else:
+            result = await db.products.update_one(
+                {"id": product_id}, {"$inc": {"stock": quantity_delta}}
+            )
+    return result.modified_count > 0
+
+
 @api_router.post("/orders")
 async def create_order(
     order_data: CreateOrder, current_user: dict = Depends(get_current_user)
@@ -2377,6 +2425,7 @@ async def create_order(
             "product_name": product.get("name"),
             "quantity": item.quantity,
             "size": selected_size,
+            "capacity_ml": size_data.get("capacity_ml"),
             "original_price": original_price,
             "price": price,
             "discount": discount_percent,
@@ -2393,19 +2442,26 @@ async def create_order(
     total_amount = amount_after_discount  # provisional until Rapido fee is confirmed
 
     # Reserve stock only after all products/sizes have been validated.
+    # Capacity/weight rows with their own `stock` field are tracked independently;
+    # older products continue using the original top-level stock field.
+    reserved_items = []
     for item in order_data.items:
-        result = await db.products.update_one(
-            {"id": item.product_id, "stock": {"$gte": item.quantity}},
-            {"$inc": {"stock": -item.quantity}},
-        )
-        if result.modified_count == 0:
-            raise HTTPException(status_code=400, detail=f"Product {item.product_id} is out of stock")
+        stock_item = {
+            "product_id": item.product_id,
+            "quantity": item.quantity,
+            "size": item.size,
+        }
+        if not await _change_order_item_stock(stock_item, -item.quantity):
+            for reserved in reversed(reserved_items):
+                await _change_order_item_stock(reserved, reserved["quantity"])
+            raise HTTPException(status_code=400, detail=f"Selected variation for product {item.product_id} is out of stock")
+        reserved_items.append(stock_item)
 
     if not delivery_is_free and order_data.payment_method != "cod":
         # Do not start a prepaid payment before the final delivery-inclusive amount exists.
         # The frontend blocks this too; this server-side check is the safety net.
-        for item in order_data.items:
-            await db.products.update_one({"id": item.product_id}, {"$inc": {"stock": item.quantity}})
+        for reserved in reversed(reserved_items):
+            await _change_order_item_stock(reserved, reserved["quantity"])
         raise HTTPException(status_code=400, detail="For orders below ₹2,000, choose Cash on Delivery while the delivery fee is confirmed.")
 
     order_doc = {
@@ -2503,11 +2559,9 @@ async def cancel_order(order_id: str, current_user: dict = Depends(get_current_u
         raise HTTPException(400, "Order cannot be cancelled")
     if order["status"] == "cancelled":
         raise HTTPException(400, "Order already cancelled")  # ✅ FIXED INDENT
-    # ✅ Restore stock
+    # Restore the exact size/capacity inventory; legacy items use product stock.
     for item in order["items"]:
-        await db.products.update_one(
-            {"id": item["product_id"]}, {"$inc": {"stock": item["quantity"]}}
-        )
+        await _change_order_item_stock(item, int(item.get("quantity", 0)))
     # ✅ Update order
     await db.orders.update_one({"id": order_id}, {"$set": {"status": "cancelled"}})
     return {"message": "Order cancelled"}
