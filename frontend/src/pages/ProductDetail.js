@@ -54,6 +54,20 @@ const calcAvg = (reviews) =>
 const calcDiscount = (original, current) =>
     Math.round(((original - current) / original) * 100);
 
+const getImageUrl = (item) => {
+    if (!item) return '';
+    if (typeof item === 'string') return item.trim();
+    if (typeof item === 'object' && typeof item.url === 'string') return item.url.trim();
+    return '';
+};
+
+const optimizeCloudinaryUrl = (url, width = 1200) => {
+    if (typeof url !== 'string' || !url) return '';
+    if (!url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url;
+    if (url.includes('/image/upload/f_auto') || url.includes('/image/upload/q_auto')) return url;
+    return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width},c_limit/`);
+};
+
 // ─── Shared UI ─────────────────────────────────────────────────────────────────
 
 // ── Thin Section Divider ───────────────────────────────────────────────────────
@@ -618,20 +632,18 @@ const ProductImageGallery = ({ product }) => {
         const list = [];
         const seen = new Set();
 
-        const primary = typeof product?.image === 'string' ? product.image.trim() : '';
+        const primary = getImageUrl(product?.image);
         if (primary) {
             seen.add(primary);
             list.push(primary);
         }
 
         if (Array.isArray(product?.images)) {
-            for (const url of product.images) {
-                if (typeof url === 'string') {
-                    const trimmed = url.trim();
-                    if (trimmed && !seen.has(trimmed)) {
-                        seen.add(trimmed);
-                        list.push(trimmed);
-                    }
+            for (const item of product.images) {
+                const url = getImageUrl(item);
+                if (url && !seen.has(url)) {
+                    seen.add(url);
+                    list.push(url);
                 }
             }
         }
@@ -651,6 +663,7 @@ const ProductImageGallery = ({ product }) => {
     const total = galleryImages.length;
     const safeIndex = total > 0 ? Math.min(activeIndex, total - 1) : 0;
     const currentUrl = galleryImages[safeIndex] || '';
+    const optimizedMainUrl = optimizeCloudinaryUrl(currentUrl, 1200);
 
     const selectIndex = useCallback((nextIdx) => {
         setFadeIn(false);
@@ -685,7 +698,7 @@ const ProductImageGallery = ({ product }) => {
                 ) : (
                     <img
                         key={currentUrl}
-                        src={currentUrl}
+                        src={optimizedMainUrl}
                         alt={`${product.name} — view ${safeIndex + 1}`}
                         onError={() =>
                             setFailedUrls((prev) => ({ ...prev, [currentUrl]: true }))
@@ -776,7 +789,7 @@ const ProductImageGallery = ({ product }) => {
                                 data-testid={`gallery-thumb-${index}`}
                             >
                                 <img
-                                    src={url}
+                                    src={optimizeCloudinaryUrl(url, 300)}
                                     alt={`${product.name} thumbnail ${index + 1}`}
                                     className="w-full h-full object-cover"
                                     onError={(e) => { e.currentTarget.style.opacity = '0.25'; }}
