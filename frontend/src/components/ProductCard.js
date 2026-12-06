@@ -6,6 +6,17 @@ import { toast } from 'sonner';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
+const getPrimaryProductImage = (product) => {
+    const first = product?.images?.[0];
+    const url =
+        (typeof first === 'string' ? first.trim() : first?.url?.trim()) ||
+        (typeof product?.image === 'string' ? product.image.trim() : '');
+    if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('/image/upload/f_auto')) {
+        return url.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_600,c_limit/');
+    }
+    return url;
+};
+
 const calcDiscount = (product) => {
     if (product.discount && product.discount > 0) return product.discount;
 
@@ -148,7 +159,7 @@ const ProductCard = ({ product }) => {
                         </div>
                     ) : (
                         <img
-                            src={product.image}
+                            src={getPrimaryProductImage(product)}
                             alt={product.name}
                             loading="lazy"
                             decoding="async"
