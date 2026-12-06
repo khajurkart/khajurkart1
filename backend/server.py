@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Body
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Body, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi import Request
 from fastapi import Response
@@ -55,8 +55,8 @@ razorpay_client = razorpay.Client(
 )
 
 app = FastAPI()
-if os.path.isdir("static"):
-    app.mount("/static", StaticFiles(directory="static"), name="static")
+(ROOT_DIR / "static" / "uploads" / "products").mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(ROOT_DIR / "static")), name="static")
 
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
@@ -282,6 +282,47 @@ class Category(BaseModel):
     image: str
 
 
+# ─── Product Image Helpers & Upload Config ─────────────────────────────────────
+
+UPLOAD_DIR = ROOT_DIR / "static" / "uploads" / "products"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def normalize_product_images(image: Optional[str] = None, images: Optional[List[str]] = None):
+    cleaned = []
+    seen = set()
+
+    for url in (images or []):
+        if isinstance(url, str):
+            trimmed = url.strip()
+            if trimmed and trimmed not in seen:
+                seen.add(trimmed)
+                cleaned.append(trimmed)
+
+    primary_candidate = image.strip() if isinstance(image, str) else ""
+    if not cleaned and primary_candidate:
+        cleaned.append(primary_candidate)
+
+    primary = cleaned[0] if cleaned else primary_candidate
+    return primary, cleaned
+
+
+def hydrate_product_images(product_doc: dict) -> dict:
+    if not isinstance(product_doc, dict):
+        return product_doc
+    primary, cleaned = normalize_product_images(
+        product_doc.get("image"),
+        product_doc.get("images"),
+    )
+    product_doc["image"] = primary
+    product_doc["images"] = cleaned
+    return product_doc
+
+
 class Product(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
@@ -289,7 +330,8 @@ class Product(BaseModel):
     price: Optional[float] = None
     description: str
     category: str
-    image: str
+    image: str = ""
+    images: List[str] = []
     stock: int
     featured: bool = False
     delivery_charge: float = 0.0
@@ -303,7 +345,8 @@ class ProductCreate(BaseModel):
     description: str
     original_price: Optional[float] = None
     category: str
-    image: str
+    image: Optional[str] = ""
+    images: List[str] = []
     stock: int
     featured: bool = False
     delivery_charge: float = 0.0
@@ -318,6 +361,7 @@ class ProductUpdate(BaseModel):
     original_price: Optional[float] = None
     category: Optional[str] = None
     image: Optional[str] = None
+    images: Optional[List[str]] = None
     stock: Optional[int] = None
     featured: Optional[bool] = None
     delivery_charge: Optional[float] = None
@@ -1865,7 +1909,7 @@ PRIVATE_SIZE_PRICING_FIELDS = {
 
 
 def public_product_data(product):
-    safe_product = dict(product)
+    safe_product = hydrate_product_images(dict(product))
     safe_product["sizes"] = [
         {
             key: value
@@ -2552,6 +2596,51 @@ async def check_admin(admin: dict = Depends(get_admin_user)):
     return {"is_admin": True, "email": admin["email"]}
 
 
+@api_router.post("/admin/products/upload-images")
+async def upload_product_images(
+    request: Request,
+    files: List[UploadFile] = File(...),
+    admin: dict = Depends(get_admin_user),
+):
+    if not files:
+        raise HTTPException(status_code=400, detail="No image files provided.")
+
+    uploaded_urls = []
+    base_url = str(request.base_url).rstrip("/")
+
+    for file in files:
+        ext = Path(file.filename or "").suffix.lower()
+        if ext not in ALLOWED_IMAGE_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported file format '{ext or 'unknown'}'. Allowed: JPG, PNG, WEBP, GIF.",
+            )
+
+        if file.content_type and file.content_type.lower() not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported content type '{file.content_type}'.",
+            )
+
+        content = await file.read()
+        if len(content) == 0:
+            raise HTTPException(status_code=400, detail=f"File '{file.filename}' is empty.")
+        if len(content) > MAX_IMAGE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File '{file.filename}' exceeds the 5 MB size limit.",
+            )
+
+        filename = f"{uuid.uuid4().hex}{ext}"
+        dest_path = UPLOAD_DIR / filename
+        with open(dest_path, "wb") as f:
+            f.write(content)
+
+        uploaded_urls.append(f"{base_url}/static/uploads/products/{filename}")
+
+    return {"urls": uploaded_urls}
+
+
 @api_router.get("/admin/products")
 async def get_admin_products(admin: dict = Depends(get_admin_user)):
     products = await db.products.find({}, {"_id": 0}).to_list(1000)
@@ -2559,6 +2648,7 @@ async def get_admin_products(admin: dict = Depends(get_admin_user)):
     # Preserve the same summary fields used by the Admin Products table,
     # while returning cost_price only to authenticated admins.
     for product in products:
+        hydrate_product_images(product)
         sizes = product.get("sizes") or []
         if sizes:
             selected_size = sizes[0]
@@ -2581,6 +2671,11 @@ async def create_product(
 ):
     try:
         product_doc = product_data.model_dump()
+        primary_img, normalized_imgs = normalize_product_images(
+            product_doc.get("image"), product_doc.get("images")
+        )
+        product_doc["image"] = primary_img
+        product_doc["images"] = normalized_imgs
 
         # Only create default size rows if the admin did not submit any.
         # Preserve the actual size prices entered in Admin Products.
@@ -2617,6 +2712,22 @@ async def update_product(
 ):
     update_data = product_data.model_dump(exclude_none=True)
 
+    if "images" in update_data:
+        primary_img, normalized_imgs = normalize_product_images(
+            update_data.get("image"), update_data.get("images")
+        )
+        update_data["images"] = normalized_imgs
+        update_data["image"] = primary_img
+    elif "image" in update_data:
+        existing = await db.products.find_one({"id": product_id}, {"_id": 0})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Product not found")
+        existing_imgs = existing.get("images") or []
+        new_primary = (update_data["image"] or "").strip()
+        if new_primary:
+            update_data["images"] = [new_primary] + [u for u in existing_imgs if u != new_primary]
+            update_data["image"] = new_primary
+
     # Stock-only changes do not touch prices. Recalculate only when price fields arrive.
     if "sizes" in update_data:
         update_data["sizes"] = apply_product_price_uplift(update_data["sizes"])
@@ -2629,7 +2740,7 @@ async def update_product(
         raise HTTPException(status_code=404, detail="Product not found")
 
     updated_product = await db.products.find_one({"id": product_id}, {"_id": 0})
-    return Product(**updated_product)
+    return Product(**hydrate_product_images(updated_product))
 
 
 @api_router.delete("/admin/products/{product_id}")
