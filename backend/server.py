@@ -1,4 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Body, UploadFile, File
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from fastapi import Request
 from fastapi import Response
@@ -34,6 +35,8 @@ import razorpay
 import secrets
 import hashlib
 import uuid
+import cloudinary
+import cloudinary.uploader
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -53,6 +56,20 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 razorpay_client = razorpay.Client(
     auth=(os.environ["RAZORPAY_KEY_ID"], os.environ["RAZORPAY_KEY_SECRET"])
 )
+
+# Cloudinary Configuration (server-side only; never expose API secret to frontend)
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+CLOUDINARY_FOLDER = os.environ.get("CLOUDINARY_FOLDER", "khajurkart/products").strip() or "khajurkart/products"
+
+if CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET:
+    cloudinary.config(
+        cloud_name=CLOUDINARY_CLOUD_NAME,
+        api_key=CLOUDINARY_API_KEY,
+        api_secret=CLOUDINARY_API_SECRET,
+        secure=True,
+    )
 
 app = FastAPI()
 (ROOT_DIR / "static" / "uploads" / "products").mkdir(parents=True, exist_ok=True)
@@ -282,45 +299,111 @@ class Category(BaseModel):
     image: str
 
 
-# ─── Product Image Helpers & Upload Config ─────────────────────────────────────
+# ─── Product Image Helpers & Cloudinary Config ─────────────────────────────────
 
-UPLOAD_DIR = ROOT_DIR / "static" / "uploads" / "products"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
-def normalize_product_images(image: Optional[str] = None, images: Optional[List[str]] = None):
-    cleaned = []
-    seen = set()
+def is_cloudinary_configured() -> bool:
+    return bool(CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)
 
-    for url in (images or []):
-        if isinstance(url, str):
-            trimmed = url.strip()
-            if trimmed and trimmed not in seen:
-                seen.add(trimmed)
-                cleaned.append(trimmed)
+
+def normalize_product_images(
+    image: Optional[str] = None,
+    images: Optional[List] = None,
+    public_id: Optional[str] = None,
+):
+    cleaned = []
+    index_by_url = {}
+
+    for item in (images or []):
+        url = ""
+        pid = None
+        if isinstance(item, dict):
+            url = (item.get("url") or "").strip()
+            pid = (item.get("public_id") or "").strip() or None
+        elif hasattr(item, "url"):
+            url = (getattr(item, "url", "") or "").strip()
+            pid = (getattr(item, "public_id", None) or "").strip() or None
+        elif isinstance(item, str):
+            url = item.strip()
+
+        if not url:
+            continue
+
+        if url in index_by_url:
+            existing_idx = index_by_url[url]
+            if pid and not cleaned[existing_idx].get("public_id"):
+                cleaned[existing_idx]["public_id"] = pid
+        else:
+            index_by_url[url] = len(cleaned)
+            cleaned.append({"url": url, "public_id": pid})
 
     primary_candidate = image.strip() if isinstance(image, str) else ""
-    if not cleaned and primary_candidate:
-        cleaned.append(primary_candidate)
+    primary_pid_candidate = public_id.strip() if isinstance(public_id, str) else None
+    if primary_pid_candidate == "":
+        primary_pid_candidate = None
 
-    primary = cleaned[0] if cleaned else primary_candidate
-    return primary, cleaned
+    if not cleaned and primary_candidate:
+        cleaned.append({"url": primary_candidate, "public_id": primary_pid_candidate})
+
+    primary_url = cleaned[0]["url"] if cleaned else primary_candidate
+    primary_pid = cleaned[0].get("public_id") if cleaned else primary_pid_candidate
+    return primary_url, primary_pid, cleaned
 
 
 def hydrate_product_images(product_doc: dict) -> dict:
     if not isinstance(product_doc, dict):
         return product_doc
-    primary, cleaned = normalize_product_images(
+    primary_url, primary_pid, cleaned = normalize_product_images(
         product_doc.get("image"),
         product_doc.get("images"),
+        product_doc.get("public_id"),
     )
-    product_doc["image"] = primary
+    product_doc["image"] = primary_url
+    product_doc["public_id"] = primary_pid
     product_doc["images"] = cleaned
     return product_doc
+
+
+def collect_cloudinary_public_ids(product_doc: Optional[dict]) -> set:
+    if not isinstance(product_doc, dict):
+        return set()
+    ids = set()
+    top_pid = product_doc.get("public_id")
+    if isinstance(top_pid, str) and top_pid.strip():
+        ids.add(top_pid.strip())
+    for item in (product_doc.get("images") or []):
+        if isinstance(item, dict):
+            pid = item.get("public_id")
+            if isinstance(pid, str) and pid.strip():
+                ids.add(pid.strip())
+    return ids
+
+
+async def delete_cloudinary_images(public_ids) -> None:
+    if not public_ids or not is_cloudinary_configured():
+        return
+    for pid in public_ids:
+        if not isinstance(pid, str) or not pid.strip():
+            continue
+        try:
+            await run_in_threadpool(
+                cloudinary.uploader.destroy,
+                pid.strip(),
+                resource_type="image",
+                invalidate=True,
+            )
+        except Exception:
+            logging.exception("Failed to delete Cloudinary image %s", pid)
+
+
+class ProductImage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    url: str
+    public_id: Optional[str] = None
 
 
 class Product(BaseModel):
@@ -331,7 +414,8 @@ class Product(BaseModel):
     description: str
     category: str
     image: str = ""
-    images: List[str] = []
+    public_id: Optional[str] = None
+    images: List[ProductImage] = []
     stock: int
     featured: bool = False
     delivery_charge: float = 0.0
@@ -346,7 +430,8 @@ class ProductCreate(BaseModel):
     original_price: Optional[float] = None
     category: str
     image: Optional[str] = ""
-    images: List[str] = []
+    public_id: Optional[str] = None
+    images: List[object] = []
     stock: int
     featured: bool = False
     delivery_charge: float = 0.0
@@ -361,7 +446,8 @@ class ProductUpdate(BaseModel):
     original_price: Optional[float] = None
     category: Optional[str] = None
     image: Optional[str] = None
-    images: Optional[List[str]] = None
+    public_id: Optional[str] = None
+    images: Optional[List[object]] = None
     stock: Optional[int] = None
     featured: Optional[bool] = None
     delivery_charge: Optional[float] = None
@@ -2598,28 +2684,32 @@ async def check_admin(admin: dict = Depends(get_admin_user)):
 
 @api_router.post("/admin/products/upload-images")
 async def upload_product_images(
-    request: Request,
     files: List[UploadFile] = File(...),
     admin: dict = Depends(get_admin_user),
 ):
+    if not is_cloudinary_configured():
+        raise HTTPException(
+            status_code=500,
+            detail="Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+        )
+
     if not files:
         raise HTTPException(status_code=400, detail="No image files provided.")
 
-    uploaded_urls = []
-    base_url = str(request.base_url).rstrip("/")
+    uploaded_images = []
 
     for file in files:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in ALLOWED_IMAGE_EXTENSIONS:
             raise HTTPException(
                 status_code=400,
-                detail=f"Unsupported file format '{ext or 'unknown'}'. Allowed: JPG, PNG, WEBP, GIF.",
+                detail=f"Unsupported file format '{ext or 'unknown'}'. Allowed: JPG, JPEG, PNG, WebP.",
             )
 
         if file.content_type and file.content_type.lower() not in ALLOWED_IMAGE_TYPES:
             raise HTTPException(
                 status_code=400,
-                detail=f"Unsupported content type '{file.content_type}'.",
+                detail=f"Unsupported content type '{file.content_type}'. Allowed: JPG, JPEG, PNG, WebP.",
             )
 
         content = await file.read()
@@ -2631,14 +2721,56 @@ async def upload_product_images(
                 detail=f"File '{file.filename}' exceeds the 5 MB size limit.",
             )
 
-        filename = f"{uuid.uuid4().hex}{ext}"
-        dest_path = UPLOAD_DIR / filename
-        with open(dest_path, "wb") as f:
-            f.write(content)
+        try:
+            result = await run_in_threadpool(
+                cloudinary.uploader.upload,
+                content,
+                folder=CLOUDINARY_FOLDER,
+                resource_type="image",
+                use_filename=False,
+                unique_filename=True,
+                overwrite=False,
+            )
+        except Exception as exc:
+            logging.exception("Cloudinary upload failed for %s", file.filename)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Cloudinary upload failed for '{file.filename}': {str(exc)}",
+            )
 
-        uploaded_urls.append(f"{base_url}/static/uploads/products/{filename}")
+        secure_url = result.get("secure_url") or result.get("url")
+        pid = result.get("public_id")
+        if not secure_url or not pid:
+            raise HTTPException(status_code=502, detail="Cloudinary returned an incomplete upload response.")
 
-    return {"urls": uploaded_urls}
+        uploaded_images.append({"url": secure_url, "public_id": pid})
+
+    return {
+        "images": uploaded_images,
+        "urls": [img["url"] for img in uploaded_images],
+    }
+
+
+@api_router.delete("/admin/products/delete-image")
+async def delete_product_image(
+    public_id: str,
+    product_id: Optional[str] = None,
+    admin: dict = Depends(get_admin_user),
+):
+    pid = (public_id or "").strip()
+    if not pid or ".." in pid or not pid.startswith(f"{CLOUDINARY_FOLDER}/"):
+        raise HTTPException(status_code=400, detail="Invalid Cloudinary public_id.")
+
+    if product_id:
+        product = await db.products.find_one({"id": product_id}, {"_id": 0})
+        if not product:
+            raise HTTPException(status_code=404, detail="Product not found.")
+        owned_ids = collect_cloudinary_public_ids(product)
+        if pid not in owned_ids:
+            raise HTTPException(status_code=403, detail="Image does not belong to the specified product.")
+
+    await delete_cloudinary_images([pid])
+    return {"message": "Image deleted from Cloudinary."}
 
 
 @api_router.get("/admin/products")
@@ -2671,10 +2803,13 @@ async def create_product(
 ):
     try:
         product_doc = product_data.model_dump()
-        primary_img, normalized_imgs = normalize_product_images(
-            product_doc.get("image"), product_doc.get("images")
+        primary_img, primary_pid, normalized_imgs = normalize_product_images(
+            product_doc.get("image"),
+            product_doc.get("images"),
+            product_doc.get("public_id"),
         )
         product_doc["image"] = primary_img
+        product_doc["public_id"] = primary_pid
         product_doc["images"] = normalized_imgs
 
         # Only create default size rows if the admin did not submit any.
@@ -2710,23 +2845,41 @@ async def create_product(
 async def update_product(
     product_id: str, product_data: ProductUpdate, admin: dict = Depends(get_admin_user)
 ):
+    existing = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Product not found")
+
     update_data = product_data.model_dump(exclude_none=True)
+    removed_public_ids = set()
 
     if "images" in update_data:
-        primary_img, normalized_imgs = normalize_product_images(
-            update_data.get("image"), update_data.get("images")
+        old_public_ids = collect_cloudinary_public_ids(existing)
+        primary_img, primary_pid, normalized_imgs = normalize_product_images(
+            update_data.get("image"),
+            update_data.get("images"),
+            update_data.get("public_id"),
         )
         update_data["images"] = normalized_imgs
         update_data["image"] = primary_img
+        update_data["public_id"] = primary_pid
+        new_public_ids = {
+            item["public_id"]
+            for item in normalized_imgs
+            if isinstance(item, dict) and item.get("public_id")
+        }
+        removed_public_ids = old_public_ids - new_public_ids
     elif "image" in update_data:
-        existing = await db.products.find_one({"id": product_id}, {"_id": 0})
-        if not existing:
-            raise HTTPException(status_code=404, detail="Product not found")
-        existing_imgs = existing.get("images") or []
+        existing_hydrated = hydrate_product_images(dict(existing))
+        existing_imgs = existing_hydrated.get("images") or []
         new_primary = (update_data["image"] or "").strip()
+        new_pid = (update_data.get("public_id") or "").strip() or None
         if new_primary:
-            update_data["images"] = [new_primary] + [u for u in existing_imgs if u != new_primary]
+            merged = [{"url": new_primary, "public_id": new_pid}] + [
+                item for item in existing_imgs if item.get("url") != new_primary
+            ]
+            update_data["images"] = merged
             update_data["image"] = new_primary
+            update_data["public_id"] = merged[0].get("public_id")
 
     # Stock-only changes do not touch prices. Recalculate only when price fields arrive.
     if "sizes" in update_data:
@@ -2735,9 +2888,10 @@ async def update_product(
     if "base_original_price" in update_data or "original_price" in update_data:
         update_data = apply_product_top_level_price_uplift(update_data)
 
-    result = await db.products.update_one({"id": product_id}, {"$set": update_data})
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Product not found")
+    await db.products.update_one({"id": product_id}, {"$set": update_data})
+
+    if removed_public_ids:
+        await delete_cloudinary_images(removed_public_ids)
 
     updated_product = await db.products.find_one({"id": product_id}, {"_id": 0})
     return Product(**hydrate_product_images(updated_product))
@@ -2745,9 +2899,18 @@ async def update_product(
 
 @api_router.delete("/admin/products/{product_id}")
 async def delete_product(product_id: str, admin: dict = Depends(get_admin_user)):
+    existing = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    public_ids = collect_cloudinary_public_ids(existing)
     result = await db.products.delete_one({"id": product_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
+
+    if public_ids:
+        await delete_cloudinary_images(public_ids)
+
     return {"message": "Product deleted successfully"}
 
 
