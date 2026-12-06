@@ -38,6 +38,7 @@ import uuid
 import cloudinary
 import cloudinary.uploader
 
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 resend.api_key = os.environ["RESEND_API_KEY"]
