@@ -23,15 +23,15 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const VARIATION_TYPES = [
     { label: 'Weight (g/kg)', value: 'weight' },
     { label: 'Unit', value: 'unit' },
-    { label: 'Bulk Units', value: 'bulk_unit' },
+    { label: 'Pouches', value: 'bulk_unit' },
     { label: 'Millilitres (ML)', value: 'ml' },
 ];
 
 const DEFAULT_VARIATIONS = {
     weight: ['100g', '200g', '300g', '250g', '500g', '1kg'],
-    unit: ['1 Unit', '2 Units', '3 Units', '5 Units', '10 Units'],
-    bulk_unit: ['50 Units', '100 Units', '150 Units', '200 Units', '250 Units', '500 Units', '1000 Units'],
-    ml: ['50 ML', '100 ML', '150 ML', '200 ML', '250 ML', '300 ML', '400 ML', '500 ML', '750 ML', '1000 ML'],
+    unit: ['1 Unit'],
+    bulk_unit: ['50 Pouches'],
+    ml: ['50 ML'],
 };
 
 const parseVariationValue = (weight) => {
