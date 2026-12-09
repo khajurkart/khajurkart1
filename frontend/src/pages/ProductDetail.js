@@ -885,7 +885,14 @@ const ProductDetail = () => {
 
     const validateSize = () => {
         if (!selectedSize) {
-            toast.error('Please select a weight option.');
+            toast.error('Please select a variation.');
+            return false;
+        }
+        if (selectedSizeObj && (
+            selectedSizeObj.is_available === false ||
+            Number(selectedSizeObj.stock ?? 0) < 1
+        )) {
+            toast.error('This variation is out of stock.');
             return false;
         }
         return true;
@@ -895,7 +902,7 @@ const ProductDetail = () => {
     const handleAddToCart = async () => {
         if (!validateSize()) return;
 
-        if (Number(product.stock) <= 0) {
+        if (Number(product.stock) <= 0 && !selectedSizeObj) {
             toast.error('This product is out of stock.');
             return;
         }
@@ -920,7 +927,7 @@ const ProductDetail = () => {
     const handleBuyNow = async () => {
         if (!validateSize()) return;
 
-        if (Number(product.stock) <= 0) {
+        if (Number(product.stock) <= 0 && !selectedSizeObj) {
             toast.error('This product is out of stock.');
             return;
         }
@@ -1049,9 +1056,9 @@ const ProductDetail = () => {
                         {/* Stock */}
                         <div className="flex items-center gap-2 mb-8">
                             <Package className="w-4 h-4 text-khajur-dark/30" />
-                            <p className={`text-sm font-medium ${product.stock > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {product.stock > 0
-                                    ? `In Stock (${product.stock} available)`
+                            <p className={`text-sm font-medium ${(selectedSizeObj ? (selectedSizeObj.is_available !== false && Number(selectedSizeObj.stock ?? 0) > 0) : product.stock > 0) ? 'text-green-600' : 'text-red-500'}`}>
+                                {(selectedSizeObj ? (selectedSizeObj.is_available !== false && Number(selectedSizeObj.stock ?? 0) > 0) : product.stock > 0)
+                                    ? `In Stock (${selectedSizeObj ? selectedSizeObj.stock : product.stock} available)`
                                     : 'Out of Stock'}
                             </p>
                         </div>
@@ -1060,24 +1067,60 @@ const ProductDetail = () => {
                         {product.sizes?.length > 0 && (
                             <div className="mb-7">
                                 <label className="block text-sm font-semibold text-khajur-primary mb-3">
-                                    Select Weight
+                                    {product.variation_type === 'unit'
+                                        ? 'Select Units'
+                                        : product.variation_type === 'bulk_unit'
+                                            ? 'Select Bulk Quantity'
+                                            : product.variation_type === 'ml'
+                                                ? 'Select Volume'
+                                                : 'Select Weight'}
                                 </label>
                                 <div className="flex flex-wrap gap-2">
                                     {product.sizes.map((size, i) => (
                                         <button
                                             key={i}
                                             onClick={() => setSelectedSize(size.weight)}
+                                            disabled={size.is_available === false || Number(size.stock ?? 0) < 1}
                                             className={`
                         px-5 py-2.5 text-sm font-medium border transition-all
                         ${selectedSize === size.weight
                                                     ? 'bg-khajur-primary text-khajur-cream border-khajur-primary shadow-md'
                                                     : 'bg-white text-khajur-primary border-khajur-border hover:border-khajur-gold'
                                                 }
+                        ${(size.is_available === false || Number(size.stock ?? 0) < 1) ? 'opacity-50 cursor-not-allowed' : ''}
                       `}
                                         >
-                                            {size.weight}
+                                            {size.weight}{size.is_available === false || Number(size.stock ?? 0) < 1 ? ' — Out of Stock' : ''}
                                         </button>
                                     ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {product.variation_type === 'bulk_unit' && product.customization_enabled && (
+                            <div className="mb-7 p-4 border border-khajur-gold/30 bg-khajur-cream/40" style={{ borderRadius: '10px' }}>
+                                <p className="text-sm font-semibold text-khajur-primary mb-3">
+                                    Need a customized quantity or design?
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    <a
+                                        href="tel:+917981002137"
+                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold"
+                                        style={{ borderRadius: '8px' }}
+                                    >
+                                        <Send className="w-4 h-4" />
+                                        Call Us to Customize
+                                    </a>
+                                    <a
+                                        href={`https://wa.me/917981002137?text=${encodeURIComponent(`Hello KhajurKart, I need a customized quantity or design for ${product.name}.`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-xs font-bold"
+                                        style={{ borderRadius: '8px' }}
+                                    >
+                                        <MessageSquare className="w-4 h-4" />
+                                        WhatsApp Enquiry
+                                    </a>
                                 </div>
                             </div>
                         )}
