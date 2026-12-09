@@ -2021,9 +2021,9 @@ def public_product_data(product):
 PRODUCT_PRICE_UPLIFT_RATE = 0.0236
 
 VARIATION_TYPES = {"weight", "unit", "bulk_unit", "ml"}
-DEFAULT_UNIT_SIZES = ["1 Unit", "2 Units", "3 Units", "5 Units", "10 Units"]
-DEFAULT_BULK_SIZES = ["50 Units", "100 Units", "150 Units", "200 Units"]
-DEFAULT_ML_SIZES = ["50 ML", "100 ML", "150 ML", "200 ML", "250 ML", "300 ML", "400 ML", "500 ML", "750 ML", "1000 ML"]
+DEFAULT_UNIT_SIZES = ["1 Unit"]
+DEFAULT_BULK_SIZES = ["50 Units"]
+DEFAULT_ML_SIZES = ["50 ML"]
 
 
 def parse_variation_value(display_value):
