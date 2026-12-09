@@ -1319,7 +1319,7 @@ async def send_auto_reply(name, email):
                       </p>
                       <div style="background:#f9f9f9; border-left:4px solid #C6A962; padding:15px; margin:25px 0; text-align:left;">
                         <p style="margin:0; color:#555; font-size:13px;">📞 Need urgent help? Call us at</p>
-                        <p style="margin:5px 0 0; color:#064E3B; font-size:16px; font-weight:bold;">+91 7981002137</p>
+                        <p style="margin:5px 0 0; color:#064E3B; font-size:16px; font-weight:bold;">+91 9133105000 | +91 9133805000</p>
                       </div>
 
                       <!-- NOT SPAM -->
@@ -1403,7 +1403,7 @@ async def send_bulk_order_reply(name, email):
                       <div style="background:#f9f9f9; border-left:4px solid #C6A962; padding:20px; margin:25px 0; text-align:left;">
                         <p style="margin:0 0 10px; color:#555; font-size:13px; font-weight:bold;">Need urgent help?</p>
                         <p style="margin:0 0 8px; color:#064E3B; font-size:16px; font-weight:bold;">
-                          📞 +91 7981002137
+                          📞 +91 9133105000 | +91 9133805000
                         </p>
                         <p style="margin:0; color:#064E3B; font-size:14px;">
                           💬 WhatsApp us for faster response
@@ -1411,7 +1411,7 @@ async def send_bulk_order_reply(name, email):
                       </div>
 
                       <!-- WHATSAPP BUTTON -->
-                      <a href="https://wa.me/917981002137"
+                      <a href="https://wa.me/919133105000"
                          style="display:inline-block; background:#25D366; color:#ffffff;
                                 padding:14px 30px; text-decoration:none; border-radius:4px;
                                 font-weight:bold; font-size:14px; margin:10px 0;">
@@ -1577,7 +1577,7 @@ async def send_order_email(user_email, user_name, order_id, items, total):
                   <tr>
                     <td style="background:#064E3B; padding:20px; text-align:center;">
                       <p style="color:#C6A962; margin:0; font-size:13px;">© 2026 KhajurKart. All rights reserved.</p>
-                      <p style="color:#ffffff; margin:5px 0 0; font-size:12px;">📞 7981002137 | khajurkart@gmail.com</p>
+                      <p style="color:#ffffff; margin:5px 0 0; font-size:12px;">📞 9133105000 | 9133805000 | khajurkart@gmail.com</p>
                     </td>
                   </tr>
 
@@ -1867,7 +1867,7 @@ def generate_invoice(order):
     c.setFont("Helvetica-Bold", 16)
     c.drawRightString(width - 40, height - 50, "KhajurKart")
     c.setFont("Helvetica", 10)
-    c.drawRightString(width - 40, height - 70, "Number: 7981002137")
+    c.drawRightString(width - 40, height - 70, "Numbers: 9133105000 | 9133805000")
     c.drawRightString(width - 40, height - 85, "Email: khajurkart@gmail.com")
 
     # ✅ FULL ADDRESS (multi-line)
@@ -2022,7 +2022,7 @@ PRODUCT_PRICE_UPLIFT_RATE = 0.0236
 
 VARIATION_TYPES = {"weight", "unit", "bulk_unit", "ml"}
 DEFAULT_UNIT_SIZES = ["1 Unit", "2 Units", "3 Units", "5 Units", "10 Units"]
-DEFAULT_BULK_SIZES = ["50 Units", "100 Units", "150 Units", "200 Units", "250 Units", "500 Units", "1000 Units"]
+DEFAULT_BULK_SIZES = ["50 Units", "100 Units", "150 Units", "200 Units"]
 DEFAULT_ML_SIZES = ["50 ML", "100 ML", "150 ML", "200 ML", "250 ML", "300 ML", "400 ML", "500 ML", "750 ML", "1000 ML"]
 
 
