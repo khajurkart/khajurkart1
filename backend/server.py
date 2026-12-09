@@ -2022,7 +2022,7 @@ PRODUCT_PRICE_UPLIFT_RATE = 0.0236
 
 VARIATION_TYPES = {"weight", "unit", "bulk_unit", "ml"}
 DEFAULT_UNIT_SIZES = ["1 Unit"]
-DEFAULT_BULK_SIZES = ["50 Units"]
+DEFAULT_BULK_SIZES = ["50 Pouches"]
 DEFAULT_ML_SIZES = ["50 ML"]
 
 
