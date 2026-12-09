@@ -574,6 +574,7 @@ const Checkout = () => {
             quantity: item.quantity,
             price: item.product.price,
             size: item.size || item.product.sizes?.[0]?.weight,
+            variation_type: item.product.variation_type || item.variation_type || 'weight',
         })),
         total_amount: finalTotal,
         delivery_charge: 0,
