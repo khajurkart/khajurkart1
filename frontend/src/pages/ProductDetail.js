@@ -1104,15 +1104,23 @@ const ProductDetail = () => {
                                 </p>
                                 <div className="flex flex-wrap gap-2">
                                     <a
-                                        href="tel:+917981002137"
+                                        href="tel:+919133105000"
                                         className="inline-flex items-center gap-2 px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold"
                                         style={{ borderRadius: '8px' }}
                                     >
                                         <Send className="w-4 h-4" />
-                                        Call Us to Customize
+                                        Call 9133105000
                                     </a>
                                     <a
-                                        href={`https://wa.me/917981002137?text=${encodeURIComponent(`Hello KhajurKart, I need a customized quantity or design for ${product.name}.`)}`}
+                                        href="tel:+919133805000"
+                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold"
+                                        style={{ borderRadius: '8px' }}
+                                    >
+                                        <Send className="w-4 h-4" />
+                                        Call 9133805000
+                                    </a>
+                                    <a
+                                        href={`https://wa.me/919133105000?text=${encodeURIComponent(`Hello KhajurKart, I need a customized quantity or design for ${product.name}.`)}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-xs font-bold"
