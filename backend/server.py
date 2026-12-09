@@ -423,6 +423,8 @@ class Product(BaseModel):
     base_original_price: Optional[float] = None
     original_price: Optional[float] = None
     sizes: List[dict] = []
+    variation_type: str = "weight"
+    customization_enabled: bool = False
 
 
 class ProductCreate(BaseModel):
@@ -439,6 +441,8 @@ class ProductCreate(BaseModel):
     base_original_price: Optional[float] = None
 
     sizes: List[dict] = []
+    variation_type: str = "weight"
+    customization_enabled: bool = False
 
 
 class ProductUpdate(BaseModel):
@@ -455,12 +459,15 @@ class ProductUpdate(BaseModel):
     base_original_price: Optional[float] = None
 
     sizes: Optional[List[dict]] = None
+    variation_type: Optional[str] = None
+    customization_enabled: Optional[bool] = None
 
 
 class CartItem(BaseModel):
     product_id: str
     quantity: int
     size: Optional[str] = None
+    variation_type: Optional[str] = None
 
 
 class CartItemResponse(BaseModel):
@@ -2013,6 +2020,43 @@ def public_product_data(product):
 # Keep the existing 2.36% Razorpay price adjustment and custom rounding active.
 PRODUCT_PRICE_UPLIFT_RATE = 0.0236
 
+VARIATION_TYPES = {"weight", "unit", "bulk_unit", "ml"}
+DEFAULT_UNIT_SIZES = ["1 Unit", "2 Units", "3 Units", "5 Units", "10 Units"]
+DEFAULT_BULK_SIZES = ["50 Units", "100 Units", "150 Units", "200 Units", "250 Units", "500 Units", "1000 Units"]
+DEFAULT_ML_SIZES = ["50 ML", "100 ML", "150 ML", "200 ML", "250 ML", "300 ML", "400 ML", "500 ML", "750 ML", "1000 ML"]
+
+
+def parse_variation_value(display_value):
+    import re
+    match = re.search(r"\d+(?:\.\d+)?", str(display_value or "").replace(",", "").strip())
+    return float(match.group()) if match else 0
+
+
+def normalize_variation_size(size, variation_type="weight"):
+    size = dict(size)
+    display = str(size.get("weight") or "").strip()
+    if not display:
+        return size
+
+    if variation_type == "unit":
+        unit = "unit"
+    elif variation_type == "bulk_unit":
+        unit = "unit"
+    elif variation_type == "ml":
+        unit = "ml"
+    else:
+        unit = "g" if display.lower().endswith("g") or display.lower().endswith("kg") else variation_type
+
+    size["weight"] = display
+    size["value"] = size.get("value", parse_variation_value(display))
+    size["unit"] = unit
+    size["cost_price"] = _money(size.get("cost_price", size.get("base_cost_price", 0)))
+    size["price"] = _money(size.get("price", 0))
+    size["original_price"] = _money(size.get("original_price", 0)) if size.get("original_price") is not None else 0
+    size["stock"] = max(0, int(size.get("stock", 0)))
+    size["is_available"] = bool(size.get("is_available", True))
+    return size
+
 
 def _money(value):
     return round(float(value or 0), 2)
@@ -2250,6 +2294,7 @@ async def get_cart(current_user: dict = Depends(get_current_user)):
             else:
                 product["price"] = product.get("price", 0)
             item["product"] = public_product_data(product)
+            item["variation_type"] = product.get("variation_type", "weight")
 
     return cart
 
@@ -2263,6 +2308,17 @@ async def add_to_cart(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
+    sizes = product.get("sizes") or []
+    if sizes:
+        selected_size = cart_item.size or sizes[0].get("weight")
+        size_data = next((s for s in sizes if s.get("weight") == selected_size), None)
+        if not size_data:
+            raise HTTPException(status_code=400, detail="Invalid size selected")
+        if not size_data.get("is_available", True):
+            raise HTTPException(status_code=400, detail="This variation is out of stock")
+        if int(size_data.get("stock", 0)) < cart_item.quantity:
+            raise HTTPException(status_code=400, detail="Insufficient stock for this variation")
+
     # Get or create cart
     cart = await db.carts.find_one({"user_id": current_user["id"]})
     if not cart:
@@ -2275,6 +2331,11 @@ async def add_to_cart(
             item["product_id"] == cart_item.product_id
             and item["size"] == cart_item.size  # ✅ FIXED
         ):
+            if sizes:
+                selected_size = cart_item.size or sizes[0].get("weight")
+                size_data = next((s for s in sizes if s.get("weight") == selected_size), None)
+                if size_data and int(size_data.get("stock", 0)) < int(item.get("quantity", 0)) + cart_item.quantity:
+                    raise HTTPException(status_code=400, detail="Insufficient stock for this variation")
             item["quantity"] += cart_item.quantity
             item_exists = True
             break
@@ -2285,6 +2346,7 @@ async def add_to_cart(
                 "product_id": cart_item.product_id,
                 "quantity": cart_item.quantity,
                 "size": cart_item.size,  # ✅ FIXED
+                "variation_type": product.get("variation_type", "weight"),
             }
         )
 
@@ -2307,9 +2369,13 @@ async def update_cart_item(
 
     # Update quantity
     for item in cart["items"]:
-        if item["product_id"] == cart_item.product_id:
+        if (
+            item["product_id"] == cart_item.product_id
+            and item.get("size") == cart_item.size
+        ):
             item["quantity"] = cart_item.quantity
             item["size"] = cart_item.size
+            item["variation_type"] = cart_item.variation_type or item.get("variation_type", "weight")
             break
 
     await db.carts.update_one(
@@ -2321,7 +2387,9 @@ async def update_cart_item(
 
 @api_router.delete("/cart/remove/{product_id}")
 async def remove_from_cart(
-    product_id: str, current_user: dict = Depends(get_current_user)
+    product_id: str,
+    size: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     cart = await db.carts.find_one({"user_id": current_user["id"]})
 
@@ -2329,7 +2397,13 @@ async def remove_from_cart(
         raise HTTPException(status_code=404, detail="Cart not found")
 
     # Remove item
-    cart["items"] = [item for item in cart["items"] if item["product_id"] != product_id]
+    cart["items"] = [
+        item for item in cart["items"]
+        if not (
+            item["product_id"] == product_id
+            and (size is None or item.get("size") == size)
+        )
+    ]
 
     await db.carts.update_one(
         {"user_id": current_user["id"]}, {"$set": {"items": cart["items"]}}
@@ -2363,13 +2437,19 @@ async def create_order(
         sizes = product.get("sizes", [])
         selected_size = item.size or (sizes[0].get("weight") if sizes else None)
         size_data = next((s for s in sizes if s.get("weight") == selected_size), None)
-        if not size_data:
+        if sizes and not size_data:
             raise HTTPException(status_code=400, detail=f"Invalid size selected for {product.get('name', item.product_id)}")
+        if size_data and not size_data.get("is_available", True):
+            raise HTTPException(status_code=400, detail=f"{product.get('name', item.product_id)} variation is unavailable")
         if item.quantity < 1:
             raise HTTPException(status_code=400, detail="Quantity must be at least 1")
+        if size_data and int(size_data.get("stock", 0)) < item.quantity:
+            raise HTTPException(status_code=400, detail=f"{product.get('name', item.product_id)} is out of stock")
+        if not size_data and int(product.get("stock", 0)) < item.quantity:
+            raise HTTPException(status_code=400, detail=f"{product.get('name', item.product_id)} is out of stock")
 
-        price = float(size_data["price"])
-        original_price = float(size_data.get("original_price", price))
+        price = float(size_data["price"] if size_data else product.get("price", 0))
+        original_price = float(size_data.get("original_price", price) if size_data else product.get("original_price", price))
         discount_percent = round(((original_price - price) / original_price) * 100) if original_price > price else 0
         product_subtotal += price * item.quantity
         items_with_discount.append({
@@ -2377,6 +2457,7 @@ async def create_order(
             "product_name": product.get("name"),
             "quantity": item.quantity,
             "size": selected_size,
+            "variation_type": product.get("variation_type", "weight"),
             "original_price": original_price,
             "price": price,
             "discount": discount_percent,
@@ -2394,18 +2475,43 @@ async def create_order(
 
     # Reserve stock only after all products/sizes have been validated.
     for item in order_data.items:
-        result = await db.products.update_one(
-            {"id": item.product_id, "stock": {"$gte": item.quantity}},
-            {"$inc": {"stock": -item.quantity}},
-        )
-        if result.modified_count == 0:
-            raise HTTPException(status_code=400, detail=f"Product {item.product_id} is out of stock")
+        product = await db.products.find_one({"id": item.product_id}, {"_id": 0})
+        sizes = product.get("sizes", []) if product else []
+        if sizes:
+            selected_size = item.size or (sizes[0].get("weight") if sizes else None)
+            for size_index, size_data in enumerate(sizes):
+                if size_data.get("weight") == selected_size:
+                    current_stock = int(size_data.get("stock", 0))
+                    if current_stock < item.quantity:
+                        raise HTTPException(status_code=400, detail=f"Product {item.product_id} is out of stock")
+                    sizes[size_index]["stock"] = current_stock - item.quantity
+                    await db.products.update_one(
+                        {"id": item.product_id},
+                        {"$set": {"sizes": sizes}},
+                    )
+                    break
+        else:
+            result = await db.products.update_one(
+                {"id": item.product_id, "stock": {"$gte": item.quantity}},
+                {"$inc": {"stock": -item.quantity}},
+            )
+            if result.modified_count == 0:
+                raise HTTPException(status_code=400, detail=f"Product {item.product_id} is out of stock")
 
     if not delivery_is_free and order_data.payment_method != "cod":
         # Do not start a prepaid payment before the final delivery-inclusive amount exists.
         # The frontend blocks this too; this server-side check is the safety net.
         for item in order_data.items:
-            await db.products.update_one({"id": item.product_id}, {"$inc": {"stock": item.quantity}})
+            product = await db.products.find_one({"id": item.product_id}, {"_id": 0})
+            sizes = product.get("sizes", []) if product else []
+            if sizes:
+                for size_index, size_data in enumerate(sizes):
+                    if size_data.get("weight") == item.size:
+                        sizes[size_index]["stock"] = int(size_data.get("stock", 0)) + item.quantity
+                        await db.products.update_one({"id": item.product_id}, {"$set": {"sizes": sizes}})
+                        break
+            else:
+                await db.products.update_one({"id": item.product_id}, {"$inc": {"stock": item.quantity}})
         raise HTTPException(status_code=400, detail="For orders below ₹2,000, choose Cash on Delivery while the delivery fee is confirmed.")
 
     order_doc = {
@@ -2505,9 +2611,18 @@ async def cancel_order(order_id: str, current_user: dict = Depends(get_current_u
         raise HTTPException(400, "Order already cancelled")  # ✅ FIXED INDENT
     # ✅ Restore stock
     for item in order["items"]:
-        await db.products.update_one(
-            {"id": item["product_id"]}, {"$inc": {"stock": item["quantity"]}}
-        )
+        product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+        sizes = product.get("sizes", []) if product else []
+        if sizes:
+            for size_index, size_data in enumerate(sizes):
+                if size_data.get("weight") == item.get("size"):
+                    sizes[size_index]["stock"] = int(size_data.get("stock", 0)) + int(item["quantity"])
+                    await db.products.update_one({"id": item["product_id"]}, {"$set": {"sizes": sizes}})
+                    break
+        else:
+            await db.products.update_one(
+                {"id": item["product_id"]}, {"$inc": {"stock": item["quantity"]}}
+            )
     # ✅ Update order
     await db.orders.update_one({"id": order_id}, {"$set": {"status": "cancelled"}})
     return {"message": "Order cancelled"}
@@ -2813,19 +2928,34 @@ async def create_product(
         product_doc["public_id"] = primary_pid
         product_doc["images"] = normalized_imgs
 
+        variation_type = product_doc.get("variation_type", "weight")
+        if variation_type not in VARIATION_TYPES:
+            variation_type = "weight"
+        product_doc["variation_type"] = variation_type
+        product_doc["customization_enabled"] = bool(product_doc.get("customization_enabled", False))
+
         # Only create default size rows if the admin did not submit any.
         # Preserve the actual size prices entered in Admin Products.
         if not product_doc.get("sizes"):
             product_name = product_data.name.strip().lower()
-            default_weights = (
-                ["1g", "2g", "3g", "4g", "5g"]
-                if product_name == "saffron"
-                else ["100g", "200g", "300g", "250g", "500g", "1kg"]
-            )
-            product_doc["sizes"] = [
-                {"weight": weight, "cost_price": 0, "price": 0, "original_price": 0}
-                for weight in default_weights
-            ]
+            if variation_type == "unit":
+                default_sizes = DEFAULT_UNIT_SIZES
+            elif variation_type == "bulk_unit":
+                default_sizes = DEFAULT_BULK_SIZES
+            elif variation_type == "ml":
+                default_sizes = DEFAULT_ML_SIZES
+            else:
+                default_sizes = (
+                    ["1g", "2g", "3g", "4g", "5g"]
+                    if product_name == "saffron"
+                    else ["100g", "200g", "300g", "250g", "500g", "1kg"]
+                )
+            product_doc["sizes"] = [{"weight": size, "cost_price": 0, "price": 0, "original_price": 0, "stock": 0, "is_available": True} for size in default_sizes]
+
+        product_doc["sizes"] = [
+            normalize_variation_size(size, variation_type)
+            for size in product_doc.get("sizes", [])
+        ]
 
         product_doc["sizes"] = apply_product_price_uplift(product_doc.get("sizes", []))
         product_doc = apply_product_top_level_price_uplift(product_doc)
@@ -2884,7 +3014,25 @@ async def update_product(
 
     # Stock-only changes do not touch prices. Recalculate only when price fields arrive.
     if "sizes" in update_data:
-        update_data["sizes"] = apply_product_price_uplift(update_data["sizes"])
+        variation_type = update_data.get("variation_type", existing.get("variation_type", "weight"))
+        if variation_type not in VARIATION_TYPES:
+            variation_type = "weight"
+        update_data["variation_type"] = variation_type
+        update_data["sizes"] = apply_product_price_uplift([
+            normalize_variation_size(size, variation_type)
+            for size in update_data["sizes"]
+        ])
+    elif "variation_type" in update_data:
+        variation_type = update_data["variation_type"]
+        if variation_type not in VARIATION_TYPES:
+            variation_type = "weight"
+        update_data["variation_type"] = variation_type
+        existing_sizes = existing.get("sizes") or []
+        if existing_sizes:
+            update_data["sizes"] = apply_product_price_uplift([
+                normalize_variation_size(size, variation_type)
+                for size in existing_sizes
+            ])
 
     if "base_original_price" in update_data or "original_price" in update_data:
         update_data = apply_product_top_level_price_uplift(update_data)
