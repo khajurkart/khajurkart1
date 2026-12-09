@@ -203,7 +203,7 @@ const CartItem = ({ item, onQuantityChange, onRemove }) => {
                                 {(item.product?.variation_type === 'unit'
                                     ? 'Units'
                                     : item.product?.variation_type === 'bulk_unit'
-                                        ? 'Bulk Units'
+                                        ? 'Pouches'
                                         : item.product?.variation_type === 'ml'
                                             ? 'Volume'
                                             : 'Weight')}: {item.size}
@@ -323,7 +323,7 @@ const OrderSummaryPanel = ({
             <div className="flex justify-between text-sm">
                 <span className="text-khajur-dark/60">Delivery</span>
 
-                {cartTotal >= 1999 ? (
+                {cartTotal > 2000 ? (
                     <span className="font-semibold text-green-600 flex items-center gap-1.5">
                         <Truck className="w-3.5 h-3.5" />
                         Free
