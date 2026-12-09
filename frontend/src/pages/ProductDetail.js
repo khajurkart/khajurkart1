@@ -1070,7 +1070,7 @@ const ProductDetail = () => {
                                     {product.variation_type === 'unit'
                                         ? 'Select Units'
                                         : product.variation_type === 'bulk_unit'
-                                            ? 'Select Bulk Quantity'
+                                            ? 'Select Pouches'
                                             : product.variation_type === 'ml'
                                                 ? 'Select Volume'
                                                 : 'Select Weight'}
