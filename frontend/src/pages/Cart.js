@@ -200,7 +200,13 @@ const CartItem = ({ item, onQuantityChange, onRemove }) => {
 
                         {item.size && (
                             <p className="text-xs text-khajur-dark/50 mt-1 uppercase tracking-wide">
-                                Weight: {item.size}
+                                {(item.product?.variation_type === 'unit'
+                                    ? 'Units'
+                                    : item.product?.variation_type === 'bulk_unit'
+                                        ? 'Bulk Units'
+                                        : item.product?.variation_type === 'ml'
+                                            ? 'Volume'
+                                            : 'Weight')}: {item.size}
                             </p>
                         )}
 
