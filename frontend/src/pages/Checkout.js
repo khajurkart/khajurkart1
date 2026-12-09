@@ -364,7 +364,7 @@ const OrderSummary = ({
             )}
             <div className="flex justify-between text-sm">
                 <span className="text-khajur-dark/60">Delivery</span>
-                {Number(finalTotal) >= 2000 ? (
+                {Number(finalTotal) > 2000 ? (
                     <span className="text-green-600 font-semibold flex items-center gap-1">
                         <Truck className="w-3.5 h-3.5" /> Free
                     </span>
