@@ -243,6 +243,7 @@ export const CartProvider = ({ children }) => {
                                     quantity:
                                         existingQuantity + guestQuantity,
                                     size: guestItem.size ?? null,
+                                    variation_type: guestItem.variation_type ?? guestItem.product?.variation_type ?? 'weight',
                                 },
                                 {
                                     headers: {
@@ -259,6 +260,7 @@ export const CartProvider = ({ children }) => {
                                         guestItem.quantity || 1
                                     ),
                                     size: guestItem.size ?? null,
+                                    variation_type: guestItem.variation_type ?? guestItem.product?.variation_type ?? 'weight',
                                 },
                                 {
                                     headers: {
@@ -374,6 +376,7 @@ export const CartProvider = ({ children }) => {
                 product_id: productId,
                 quantity: amount,
                 size,
+                variation_type: product?.variation_type || 'weight',
                 ...(product
                     ? {
                         product: {
@@ -443,6 +446,7 @@ export const CartProvider = ({ children }) => {
                     product_id: productId,
                     quantity: amount,
                     size,
+                    variation_type: product?.variation_type || 'weight',
                 },
                 {
                     headers: {
@@ -582,7 +586,7 @@ export const CartProvider = ({ children }) => {
             // Note: this endpoint removes by product ID. If your backend
             // supports size-specific removal, pass size in its expected format.
             await axios.delete(
-                `${API}/cart/remove/${productId}`,
+                `${API}/cart/remove/${productId}${size ? `?size=${encodeURIComponent(size)}` : ''}`,
                 {
                     headers: {
                         Authorization: `Bearer ${token}`,
