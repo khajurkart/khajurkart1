@@ -20,7 +20,29 @@ const ALLOWED_IMAGE_EXT_RE = /\.(jpe?g|png|webp)$/i;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // Profit markup intentionally disabled.
-const EMPTY_SIZE = { weight: '', cost_price: '', original_price: '' };
+const VARIATION_TYPES = [
+    { label: 'Weight (g/kg)', value: 'weight' },
+    { label: 'Unit', value: 'unit' },
+    { label: 'Bulk Units', value: 'bulk_unit' },
+    { label: 'Millilitres (ML)', value: 'ml' },
+];
+
+const DEFAULT_VARIATIONS = {
+    weight: ['100g', '200g', '300g', '250g', '500g', '1kg'],
+    unit: ['1 Unit', '2 Units', '3 Units', '5 Units', '10 Units'],
+    bulk_unit: ['50 Units', '100 Units', '150 Units', '200 Units', '250 Units', '500 Units', '1000 Units'],
+    ml: ['50 ML', '100 ML', '150 ML', '200 ML', '250 ML', '300 ML', '400 ML', '500 ML', '750 ML', '1000 ML'],
+};
+
+const parseVariationValue = (weight) => {
+    const match = String(weight || '').replace(',', '').match(/\d+(?:\.\d+)?/);
+    return match ? Number(match[0]) : 0;
+};
+
+const getVariationUnit = (variationType) =>
+    variationType === 'ml' ? 'ml' : variationType === 'unit' || variationType === 'bulk_unit' ? 'unit' : 'weight';
+
+const EMPTY_SIZE = { weight: '', cost_price: '', original_price: '', stock: 0, is_available: true, value: 0, unit: 'weight' };
 
 const INITIAL_FORM = {
     name: '',
@@ -33,6 +55,8 @@ const INITIAL_FORM = {
     stock: '',
     featured: false,
     delivery_charge: '',
+    variation_type: 'weight',
+    customization_enabled: false,
 };
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -129,9 +153,13 @@ const buildProductPayload = (formData) => {
                     : null;
             return {
                 weight: size.weight,
+                value: parseVariationValue(size.weight),
+                unit: getVariationUnit(formData.variation_type),
                 cost_price: costPrice,
                 base_original_price: originalPrice,
                 original_price: originalPrice,
+                stock: Number.parseInt(size.stock, 10) || 0,
+                is_available: size.is_available !== false,
             };
         }),
         base_original_price:
@@ -157,6 +185,10 @@ const productToForm = (product) => {
                 weight: size.weight || '',
                 cost_price: size.cost_price ?? '',
                 original_price: size.base_original_price ?? size.original_price ?? '',
+                stock: size.stock ?? 0,
+                is_available: size.is_available !== false,
+                value: size.value ?? parseVariationValue(size.weight),
+                unit: size.unit || getVariationUnit(product.variation_type || 'weight'),
             }))
             : [{ ...EMPTY_SIZE }],
         original_price: product.base_original_price ?? product.original_price ?? '',
@@ -166,6 +198,8 @@ const productToForm = (product) => {
         stock: product.stock ?? 0,
         featured: Boolean(product.featured),
         delivery_charge: product.delivery_charge ?? '',
+        variation_type: product.variation_type || 'weight',
+        customization_enabled: Boolean(product.customization_enabled),
     };
 };
 
@@ -198,10 +232,10 @@ const SizeRow = ({ item, index, onChange, onRemove, canRemove }) => {
             className="bg-khajur-cream/50 border border-khajur-border/60 p-3 space-y-3"
             style={{ borderRadius: '10px' }}
         >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 {/* Weight */}
                 <div>
-                    <label className="block text-[10px] uppercase tracking-wide text-khajur-dark/40 font-semibold mb-1">Weight</label>
+                    <label className="block text-[10px] uppercase tracking-wide text-khajur-dark/40 font-semibold mb-1">Variation</label>
                     <input
                         type="text"
                         required
@@ -260,6 +294,34 @@ const SizeRow = ({ item, index, onChange, onRemove, canRemove }) => {
                             </button>
                         )}
                     </div>
+                </div>
+
+                {/* Variation stock */}
+                <div>
+                    <label className="block text-[10px] uppercase tracking-wide text-khajur-dark/40 font-semibold mb-1">Stock</label>
+                    <input
+                        type="number"
+                        required
+                        min="0"
+                        step="1"
+                        value={item.stock ?? 0}
+                        onChange={(e) => onChange(index, 'stock', e.target.value)}
+                        className={inputCls}
+                        style={{ borderRadius: '8px' }}
+                    />
+                </div>
+
+                {/* Individual availability */}
+                <div className="flex flex-col justify-end">
+                    <label className="block text-[10px] uppercase tracking-wide text-khajur-dark/40 font-semibold mb-1">Available</label>
+                    <button
+                        type="button"
+                        onClick={() => onChange(index, 'is_available', item.is_available === false)}
+                        className={`h-10 border px-3 text-xs font-bold ${item.is_available !== false ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-600'}`}
+                        style={{ borderRadius: '8px' }}
+                    >
+                        {item.is_available !== false ? 'Enabled' : 'Disabled'}
+                    </button>
                 </div>
             </div>
         </div>
@@ -517,13 +579,12 @@ const ProductImagesManager = ({ images, onChangeImages, token, savedPublicIds })
                                 onDragOver={(e) => handleDragOver(e, index)}
                                 onDrop={() => handleDrop(index)}
                                 onDragEnd={handleDragEnd}
-                                className={`group relative border bg-white overflow-hidden transition-all cursor-grab active:cursor-grabbing ${
-                                    isPrimary
+                                className={`group relative border bg-white overflow-hidden transition-all cursor-grab active:cursor-grabbing ${isPrimary
                                         ? 'border-khajur-gold ring-2 ring-khajur-gold/30'
                                         : isDropTarget
                                             ? 'border-khajur-primary border-dashed scale-[1.02]'
                                             : 'border-khajur-border hover:border-khajur-gold/60'
-                                }`}
+                                    }`}
                                 style={{ borderRadius: '12px' }}
                                 data-testid={`preview-image-${index}`}
                             >
@@ -627,7 +688,26 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
     };
 
     const removeSize = (index) => updateField('sizes', formData.sizes.filter((_, i) => i !== index));
-    const addSize = () => updateField('sizes', [...formData.sizes, { ...EMPTY_SIZE }]);
+    const addSize = () => updateField('sizes', [...formData.sizes, { ...EMPTY_SIZE, unit: getVariationUnit(formData.variation_type) }]);
+
+    const changeVariationType = (variationType) => {
+        setFormData((prev) => {
+            const defaults = DEFAULT_VARIATIONS[variationType] || DEFAULT_VARIATIONS.weight;
+            const sizes = prev.sizes?.length && prev.sizes.some((size) => String(size.weight).trim())
+                ? prev.sizes.map((size) => ({
+                    ...size,
+                    unit: getVariationUnit(variationType),
+                    value: parseVariationValue(size.weight),
+                }))
+                : defaults.map((weight) => ({
+                    ...EMPTY_SIZE,
+                    weight,
+                    unit: getVariationUnit(variationType),
+                    value: parseVariationValue(weight),
+                }));
+            return { ...prev, variation_type: variationType, sizes };
+        });
+    };
 
     const updateImages = (nextImages) => {
         setFormData((prev) => ({
@@ -732,6 +812,35 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
                             data-testid="product-description-input"
                         />
                     </FormField>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <FormField label="Variation Type" required>
+                            <select
+                                value={formData.variation_type || 'weight'}
+                                onChange={(e) => changeVariationType(e.target.value)}
+                                className={`${inputCls} cursor-pointer`}
+                                style={{ borderRadius: '10px' }}
+                            >
+                                {VARIATION_TYPES.map((type) => (
+                                    <option key={type.value} value={type.value}>{type.label}</option>
+                                ))}
+                            </select>
+                        </FormField>
+
+                        {formData.variation_type === 'bulk_unit' && (
+                            <label className="flex items-end gap-3 pb-2">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.customization_enabled)}
+                                    onChange={(e) => updateField('customization_enabled', e.target.checked)}
+                                    className="w-4 h-4"
+                                />
+                                <span className="text-xs font-bold text-khajur-dark/70">
+                                    Enable customized quantity/design enquiries
+                                </span>
+                            </label>
+                        )}
+                    </div>
 
                     {/* Row 2: Original Price, Delivery Charge, Stock */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -1274,6 +1383,11 @@ const AdminProducts = () => {
             size.original_price !== '' && (!Number.isFinite(Number(size.original_price)) || Number(size.original_price) < 0)
         );
         if (invalidOriginalPrice) { toast.error('Please enter valid original prices.'); return; }
+
+        const invalidStock = formData.sizes.some((size) =>
+            size.stock === '' || !Number.isInteger(Number(size.stock)) || Number(size.stock) < 0
+        );
+        if (invalidStock) { toast.error('Please enter valid stock for every variation.'); return; }
 
         setSaving(true);
         try {
