@@ -842,21 +842,8 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
                         )}
                     </div>
 
-                    {/* Row 2: Original Price, Delivery Charge, Stock */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                        <FormField label="Original Price (₹)" hint="Shown as strikethrough price">
-                            <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={formData.original_price}
-                                onChange={(e) => updateField('original_price', e.target.value)}
-                                placeholder="0.00"
-                                className={inputCls}
-                                style={{ borderRadius: '10px' }}
-                            />
-                        </FormField>
-
+                    {/* Delivery and stock */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <FormField label="Delivery Charge (₹)" required>
                             <input
                                 type="number"
