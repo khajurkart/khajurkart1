@@ -35,6 +35,7 @@ import razorpay
 import secrets
 import hashlib
 import uuid
+import textwrap
 import cloudinary
 import cloudinary.uploader
 
@@ -1905,25 +1906,51 @@ def generate_invoice(order):
 
     # ================= TABLE =================
 
-    y = height - 275
-    c.setFillColor(header_color)
-    c.rect(40, y, width - 80, 25, fill=1)
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 10)
-    c.drawString(45, y + 8, "S.No")
-    c.drawString(80, y + 8, "Item Name")
-    c.drawString(260, y + 8, "Qty")
-    c.drawString(310, y + 8, "Price")
-    c.drawString(380, y + 8, "Disc %")
-    c.drawString(440, y + 8, "Final Amount")
+    def draw_table_header(header_y):
+        c.setFillColor(header_color)
+        c.rect(40, header_y, width - 80, 25, fill=1)
+        c.setFillColor(colors.white)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(45, header_y + 8, "S.No")
+        c.drawString(80, header_y + 8, "Item Name")
+        c.drawString(260, header_y + 8, "Qty")
+        c.drawString(310, header_y + 8, "Price")
+        c.drawString(380, header_y + 8, "Disc %")
+        c.drawString(440, header_y + 8, "Final Amount")
+        return header_y - 30
+
+    def start_continued_page():
+        c.showPage()
+        next_y = draw_table_header(height - 55)
+        c.setFillColor(colors.black)
+        c.setFont("Helvetica", 10)
+        return next_y
+
+    y = draw_table_header(height - 275)
 
     # ================= ITEMS =================
 
-    y -= 30
     c.setFillColor(colors.black)
     c.setFont("Helvetica", 10)
 
-    total_delivery = order.get("delivery_charges", 0)
+    total_delivery = float(order.get("delivery_charges", 0) or 0)
+    grand_total = float(order["total_amount"])
+    items_total = round(grand_total - total_delivery, 2)
+    discount_amount = float(order.get("discount_amount", 0) or 0)
+    saved_subtotal = order.get("product_subtotal")
+    product_subtotal = float(
+        saved_subtotal if saved_subtotal is not None else items_total + discount_amount
+    )
+    totals_bottom = 140 if discount_amount > 0 else 100
+    delivery_fee_status = order.get("delivery_fee_status")
+    if total_delivery > 0:
+        delivery_text = f"Rs.{total_delivery:g}"
+    elif delivery_fee_status == "free":
+        delivery_text = "FREE"
+    elif delivery_fee_status in ("confirmed", "awaiting_customer_confirmation"):
+        delivery_text = "Rs.0"
+    else:
+        delivery_text = "Pending confirmation"
     items = order["items"]
 
     for i, item in enumerate(items, start=1):
@@ -1931,18 +1958,63 @@ def generate_invoice(order):
         original = item.get("original_price", item["price"])
         quantity = item["quantity"]
         size = item.get("size", "")
+        item_name = f"{item['product_name']} ({size})"
+        wrapped_name = textwrap.wrap(
+            item_name, width=25, break_long_words=True, break_on_hyphens=True
+        ) or [item_name]
+
+        # Character limits alone do not account for unusually wide PDF glyphs.
+        item_name_lines = []
+        for line in wrapped_name:
+            while pdfmetrics.stringWidth(line, "Helvetica", 10) > 175:
+                split_at = min(25, len(line))
+                while split_at > 1 and pdfmetrics.stringWidth(
+                    line[:split_at], "Helvetica", 10
+                ) > 175:
+                    split_at -= 1
+                word_boundary = line[:split_at].rfind(" ")
+                if word_boundary > 0:
+                    split_at = word_boundary
+                item_name_lines.append(line[:split_at])
+                line = line[split_at:].lstrip()
+            item_name_lines.append(line)
 
         # ✅ FINAL PRICE
         final_price = item["price"] * quantity
 
-        c.drawString(45, y, str(i))
-        c.drawString(80, y, f"{item['product_name']} ({size})")
-        c.drawString(265, y, str(quantity))
-        c.drawString(305, y, f"Rs.{original}")
-        c.drawString(390, y, f"{discount}%")
-        c.drawString(450, y, f"Rs.{final_price}")  # ✅ FIXED
+        line_height = 12
+        line_index = 0
+        item_started = False
+        while line_index < len(item_name_lines):
+            row_height = max(
+                20, (len(item_name_lines) - line_index) * line_height + 8
+            )
+            if not item_started and y - row_height < totals_bottom:
+                y = start_continued_page()
 
-        y -= 20
+            available_lines = max(
+                1, int((y - totals_bottom - 8) // line_height)
+            )
+            page_lines = item_name_lines[line_index:line_index + available_lines]
+            page_row_height = max(20, len(page_lines) * line_height + 8)
+
+            if not item_started:
+                c.drawString(45, y, str(i))
+                numeric_y = y - (len(page_lines) - 1) * line_height / 2
+                c.drawString(265, numeric_y, str(quantity))
+                c.drawString(305, numeric_y, f"Rs.{original}")
+                c.drawString(390, numeric_y, f"{discount}%")
+                c.drawString(450, numeric_y, f"Rs.{final_price}")  # ✅ FIXED
+
+            for page_line_index, line in enumerate(page_lines):
+                c.drawString(80, y - page_line_index * line_height, line)
+
+            line_index += len(page_lines)
+            y -= page_row_height
+            item_started = True
+
+            if line_index < len(item_name_lines):
+                y = start_continued_page()
 
         # ✅ DRAW LINE ONLY IF NOT LAST ITEM
         if i < len(items):
@@ -1957,10 +2029,22 @@ def generate_invoice(order):
 
     c.line(40, y, width - 40, y)
     c.setFont("Helvetica-Bold", 12)
-    f"Items Total: Rs.{order['total_amount']}"
-    c.drawRightString(width - 40, y - 20, f"Items Total: Rs.{order['total_amount']}")
-    c.drawRightString(width - 40, y - 40, "Delivery: FREE")
-    c.drawRightString(width - 40, y - 60, f"Grand Total: Rs.{order['total_amount']}")
+    if discount_amount > 0:
+        c.drawRightString(
+            width - 40, y - 20, f"Items Subtotal: Rs.{product_subtotal:g}"
+        )
+        c.drawRightString(
+            width - 40, y - 40, f"Coupon Discount: -Rs.{discount_amount:g}"
+        )
+        c.drawRightString(width - 40, y - 60, f"Items Total: Rs.{items_total:g}")
+        c.drawRightString(width - 40, y - 80, f"Delivery: {delivery_text}")
+        c.drawRightString(
+            width - 40, y - 100, f"Grand Total: Rs.{grand_total:g}"
+        )
+    else:
+        c.drawRightString(width - 40, y - 20, f"Items Total: Rs.{items_total:g}")
+        c.drawRightString(width - 40, y - 40, f"Delivery: {delivery_text}")
+        c.drawRightString(width - 40, y - 60, f"Grand Total: Rs.{grand_total:g}")
     c.save()
     return file_path
 
