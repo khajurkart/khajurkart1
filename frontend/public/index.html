@@ -82,13 +82,13 @@
     <meta name="p:domain_verify" content="64c84e75f97f896f93c3a40f1f72e301"/>
 
     <!-- ========================================= -->
-    <!-- KHajurKART ORGANIZATION STRUCTURED DATA   -->
+    <!-- KHAJURKART ORGANIZATION / ONLINESTORE LD  -->
     <!-- ========================================= -->
 
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="khajurkart-organization-jsonld">
     {
         "@context": "https://schema.org",
-        "@type": "Organization",
+        "@type": ["Organization", "OnlineStore"],
         "@id": "https://www.khajurkart.com/#organization",
         "name": "KhajurKart",
         "url": "https://www.khajurkart.com/",
@@ -97,7 +97,7 @@
             "url": "https://www.khajurkart.com/Logo.png"
         },
         "image": "https://www.khajurkart.com/Logo.png",
-        "description": "KhajurKart is an online destination for premium dates, dry fruits, nuts, seeds and spices, committed to quality, freshness and customer satisfaction.",
+        "description": "KhajurKart is an online store for premium dates, dry fruits, nuts, seeds, spices, gift boxes, Nikah pouches and natural products, committed to quality, freshness and customer satisfaction.",
         "foundingDate": "2026",
         "founder": [
             {
@@ -118,6 +118,24 @@
             "+91-9133805000"
         ],
         "email": "khajurkart@gmail.com",
+        "contactPoint": [
+            {
+                "@type": "ContactPoint",
+                "telephone": "+91-9133105000",
+                "contactType": "customer service",
+                "email": "khajurkart@gmail.com",
+                "areaServed": "IN",
+                "availableLanguage": ["en", "hi", "ur"]
+            },
+            {
+                "@type": "ContactPoint",
+                "telephone": "+91-9133805000",
+                "contactType": "customer service",
+                "email": "khajurkart@gmail.com",
+                "areaServed": "IN",
+                "availableLanguage": ["en", "hi", "ur"]
+            }
+        ],
         "address": {
             "@type": "PostalAddress",
             "streetAddress": "10-3-313/a, AR Raheem Residency, Vijaya Nagar Colony",
@@ -137,7 +155,7 @@
     <!-- WEBSITE STRUCTURED DATA                  -->
     <!-- ========================================= -->
 
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="khajurkart-website-jsonld">
     {
         "@context": "https://schema.org",
         "@type": "WebSite",
