@@ -2304,6 +2304,172 @@ async def get_product(product_id: str):
     return public_product_data(product)
 
 
+@api_router.get("/products/{product_id}/structured-data")
+async def get_product_structured_data(product_id: str):
+    """Returns Google-compliant JSON-LD structured data for a product directly from the database."""
+    import re
+    from urllib.parse import quote
+
+    product = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    safe_product = public_product_data(product)
+    reviews = await db.reviews.find({"product_id": product_id}, {"_id": 0}).to_list(100)
+
+    site_url = "https://www.khajurkart.com"
+    org_id = f"{site_url}/#organization"
+    product_url = f"{site_url}/product/{quote(str(safe_product['id']), safe='')}"
+
+    def _strip_html(text):
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", str(text or ""))).strip()
+
+    def _slugify(label):
+        return re.sub(r"[^a-z0-9]+", "-", str(label or "default").lower()).strip("-") or "default"
+
+    images = []
+    seen = set()
+    for candidate in ([safe_product.get("image")] + [
+        (img.get("url") if isinstance(img, dict) else img)
+        for img in (safe_product.get("images") or [])
+    ]):
+        if isinstance(candidate, str) and candidate.strip():
+            u = candidate.strip()
+            abs_u = u if re.match(r"^https?://", u, re.I) else f"{site_url}{'' if u.startswith('/') else '/'}{u}"
+            if abs_u not in seen:
+                seen.add(abs_u)
+                images.append(abs_u)
+
+    description = _strip_html(safe_product.get("description"))
+    sizes = safe_product.get("sizes") or []
+
+    valid_reviews = [
+        r for r in reviews
+        if isinstance(r, dict) and isinstance(r.get("rating"), (int, float)) and 1 <= r["rating"] <= 5
+    ]
+    review_fields = {}
+    if valid_reviews:
+        avg = round(sum(r["rating"] for r in valid_reviews) / len(valid_reviews), 1)
+        review_fields["aggregateRating"] = {
+            "@type": "AggregateRating",
+            "ratingValue": avg,
+            "reviewCount": len(valid_reviews),
+            "bestRating": 5,
+            "worstRating": 1,
+        }
+        review_fields["review"] = [
+            {
+                "@type": "Review",
+                "author": {"@type": "Person", "name": r.get("user_name") or "Verified Customer"},
+                **({"reviewBody": _strip_html(r["comment"])} if r.get("comment") else {}),
+                "reviewRating": {
+                    "@type": "Rating",
+                    "ratingValue": r["rating"],
+                    "bestRating": 5,
+                    "worstRating": 1,
+                },
+            }
+            for r in valid_reviews[:10]
+        ]
+
+    base_common = {
+        "name": safe_product.get("name", ""),
+        **({"description": description} if description else {}),
+        **({"image": images} if images else {}),
+        "brand": {"@type": "Brand", "name": "KhajurKart"},
+        **({"category": safe_product["category"]} if safe_product.get("category") else {}),
+    }
+
+    if len(sizes) > 1:
+        var_type = safe_product.get("variation_type") or "weight"
+        is_weight = var_type == "weight"
+        has_variant = []
+        for s in sizes:
+            label = str(s.get("weight") or s.get("label") or "").strip()
+            if not label:
+                continue
+            slug = _slugify(label)
+            v_stock = s.get("stock") if s.get("stock") is not None else safe_product.get("stock", 0)
+            v_price = float(s.get("price") if s.get("price") is not None else (safe_product.get("price") or 0))
+            has_variant.append({
+                "@type": "Product",
+                "@id": f"{product_url}#variant-{slug}",
+                "name": f"{safe_product['name']} - {label}",
+                "sku": f"{safe_product['id']}-{slug}",
+                ("weight" if is_weight else "size"): label,
+                **base_common,
+                "offers": {
+                    "@type": "Offer",
+                    "url": product_url,
+                    "priceCurrency": "INR",
+                    "price": f"{v_price:.2f}",
+                    "availability": "https://schema.org/InStock" if float(v_stock or 0) > 0 else "https://schema.org/OutOfStock",
+                    "itemCondition": "https://schema.org/NewCondition",
+                    "seller": {"@id": org_id},
+                },
+            })
+
+        product_ld = {
+            "@context": "https://schema.org",
+            "@type": "ProductGroup",
+            "@id": f"{product_url}#product-group",
+            "productGroupID": safe_product["id"],
+            "url": product_url,
+            "variesBy": "https://schema.org/weight" if is_weight else "https://schema.org/size",
+            **base_common,
+            "hasVariant": has_variant,
+            **review_fields,
+        }
+    else:
+        single = sizes[0] if sizes else {}
+        s_price = float(single.get("price") if single.get("price") is not None else (safe_product.get("price") or 0))
+        s_stock = single.get("stock") if single.get("stock") is not None else safe_product.get("stock", 0)
+        product_ld = {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "@id": f"{product_url}#product",
+            "sku": safe_product["id"],
+            "url": product_url,
+            **base_common,
+            "offers": {
+                "@type": "Offer",
+                "url": product_url,
+                "priceCurrency": "INR",
+                "price": f"{s_price:.2f}",
+                "availability": "https://schema.org/InStock" if float(s_stock or 0) > 0 else "https://schema.org/OutOfStock",
+                "itemCondition": "https://schema.org/NewCondition",
+                "seller": {"@id": org_id},
+            },
+            **review_fields,
+        }
+
+    breadcrumb_items = [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{site_url}/"},
+        {"@type": "ListItem", "position": 2, "name": "Products", "item": f"{site_url}/products"},
+    ]
+    if safe_product.get("category"):
+        breadcrumb_items.append({
+            "@type": "ListItem",
+            "position": len(breadcrumb_items) + 1,
+            "name": safe_product["category"],
+            "item": f"{site_url}/products?category={quote(str(safe_product['category']), safe='')}",
+        })
+    breadcrumb_items.append({
+        "@type": "ListItem",
+        "position": len(breadcrumb_items) + 1,
+        "name": safe_product["name"],
+        "item": product_url,
+    })
+
+    breadcrumb_ld = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": breadcrumb_items,
+    }
+
+    return {"product": product_ld, "breadcrumb": breadcrumb_ld}
+
+
 @api_router.get("/search")
 async def search_products(q: str):
     if not q:
