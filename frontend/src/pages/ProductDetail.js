@@ -68,6 +68,235 @@ const optimizeCloudinaryUrl = (url, width = 1200) => {
     return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width},c_limit/`);
 };
 
+// ─── JSON-LD Structured Data Helpers ───────────────────────────────────────────
+
+const SITE_URL = 'https://www.khajurkart.com';
+const ORG_ID = `${SITE_URL}/#organization`;
+
+const stripHtmlForSchema = (text) =>
+    String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+const slugifyVariant = (label) =>
+    String(label || 'default')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'default';
+
+const collectProductSchemaImages = (product) => {
+    const urls = [];
+    const seen = new Set();
+
+    const add = (raw) => {
+        const u = getImageUrl(raw);
+        if (!u) return;
+        const abs = /^https?:\/\//i.test(u)
+            ? u
+            : `${SITE_URL}${u.startsWith('/') ? '' : '/'}${u}`;
+        if (!seen.has(abs)) {
+            seen.add(abs);
+            urls.push(abs);
+        }
+    };
+
+    add(product?.image);
+    if (Array.isArray(product?.images)) {
+        product.images.forEach(add);
+    }
+    return urls;
+};
+
+const getSchemaAvailability = (stockVal) =>
+    Number(stockVal) > 0
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock';
+
+const buildProductStructuredData = (product, reviews = []) => {
+    if (!product?.id || !product?.name) return null;
+
+    const productUrl = `${SITE_URL}/product/${encodeURIComponent(product.id)}`;
+    const images = collectProductSchemaImages(product);
+    const description = stripHtmlForSchema(product.description);
+    const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+
+    // Include aggregateRating and review ONLY when real customer reviews exist.
+    const validReviews = (Array.isArray(reviews) ? reviews : []).filter(
+        (r) => r && Number.isFinite(Number(r.rating)) && Number(r.rating) >= 1 && Number(r.rating) <= 5
+    );
+
+    const reviewFields = validReviews.length > 0
+        ? {
+            aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: Number(
+                    (
+                        validReviews.reduce((sum, r) => sum + Number(r.rating), 0) /
+                        validReviews.length
+                    ).toFixed(1)
+                ),
+                reviewCount: validReviews.length,
+                bestRating: 5,
+                worstRating: 1,
+            },
+            review: validReviews.slice(0, 10).map((r) => ({
+                '@type': 'Review',
+                author: {
+                    '@type': 'Person',
+                    name: r.user_name || 'Verified Customer',
+                },
+                ...(r.created_at ? { datePublished: new Date(r.created_at).toISOString().split('T')[0] } : {}),
+                ...(r.comment ? { reviewBody: stripHtmlForSchema(r.comment) } : {}),
+                reviewRating: {
+                    '@type': 'Rating',
+                    ratingValue: Number(r.rating),
+                    bestRating: 5,
+                    worstRating: 1,
+                },
+            })),
+        }
+        : {};
+
+    const baseCommon = {
+        name: product.name,
+        ...(description ? { description } : {}),
+        ...(images.length ? { image: images } : {}),
+        brand: {
+            '@type': 'Brand',
+            name: 'KhajurKart',
+        },
+        ...(product.category ? { category: product.category } : {}),
+    };
+
+    // Multi-variant products use Schema.org ProductGroup + hasVariant.
+    if (sizes.length > 1) {
+        const isWeight = !product.variation_type || product.variation_type === 'weight';
+        const variesBy = isWeight
+            ? 'https://schema.org/weight'
+            : 'https://schema.org/size';
+
+        const hasVariant = sizes
+            .filter((s) => s && (s.weight || s.label))
+            .map((s) => {
+                const label = String(s.weight || s.label).trim();
+                const variantSlug = slugifyVariant(label);
+                const variantStock = s.stock !== undefined && s.stock !== null ? s.stock : product.stock;
+                const priceNum = Number(s.price ?? product.price ?? 0);
+
+                return {
+                    '@type': 'Product',
+                    '@id': `${productUrl}#variant-${variantSlug}`,
+                    name: `${product.name} - ${label}`,
+                    sku: `${product.id}-${variantSlug}`,
+                    ...(isWeight ? { weight: label } : { size: label }),
+                    ...baseCommon,
+                    offers: {
+                        '@type': 'Offer',
+                        url: productUrl,
+                        priceCurrency: 'INR',
+                        price: priceNum.toFixed(2),
+                        availability: getSchemaAvailability(variantStock),
+                        itemCondition: 'https://schema.org/NewCondition',
+                        seller: { '@id': ORG_ID },
+                    },
+                };
+            });
+
+        return {
+            '@context': 'https://schema.org',
+            '@type': 'ProductGroup',
+            '@id': `${productUrl}#product-group`,
+            productGroupID: product.id,
+            url: productUrl,
+            variesBy,
+            ...baseCommon,
+            hasVariant,
+            ...reviewFields,
+        };
+    }
+
+    // Single-variant or standard product uses Schema.org Product + Offer.
+    const singleSize = sizes[0];
+    const priceNum = Number(singleSize?.price ?? product.price ?? 0);
+    const stockVal =
+        singleSize?.stock !== undefined && singleSize?.stock !== null
+            ? singleSize.stock
+            : product.stock;
+
+    return {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        '@id': `${productUrl}#product`,
+        sku: product.id,
+        url: productUrl,
+        ...baseCommon,
+        offers: {
+            '@type': 'Offer',
+            url: productUrl,
+            priceCurrency: 'INR',
+            price: priceNum.toFixed(2),
+            availability: getSchemaAvailability(stockVal),
+            itemCondition: 'https://schema.org/NewCondition',
+            seller: { '@id': ORG_ID },
+        },
+        ...reviewFields,
+    };
+};
+
+const buildBreadcrumbStructuredData = (product) => {
+    if (!product?.id || !product?.name) return null;
+
+    const items = [
+        {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SITE_URL}/`,
+        },
+        {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Products',
+            item: `${SITE_URL}/products`,
+        },
+    ];
+
+    if (product.category) {
+        items.push({
+            '@type': 'ListItem',
+            position: items.length + 1,
+            name: product.category,
+            item: `${SITE_URL}/products?category=${encodeURIComponent(product.category)}`,
+        });
+    }
+
+    items.push({
+        '@type': 'ListItem',
+        position: items.length + 1,
+        name: product.name,
+        item: `${SITE_URL}/product/${encodeURIComponent(product.id)}`,
+    });
+
+    return {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: items,
+    };
+};
+
+const upsertJsonLdScript = (id, data) => {
+    let el = document.getElementById(id);
+    if (!data) {
+        if (el) el.remove();
+        return;
+    }
+    if (!el) {
+        el = document.createElement('script');
+        el.type = 'application/ld+json';
+        el.id = id;
+        document.head.appendChild(el);
+    }
+    el.textContent = JSON.stringify(data);
+};
+
 // ─── Shared UI ─────────────────────────────────────────────────────────────────
 
 // ── Thin Section Divider ───────────────────────────────────────────────────────
@@ -885,14 +1114,7 @@ const ProductDetail = () => {
 
     const validateSize = () => {
         if (!selectedSize) {
-            toast.error('Please select a variation.');
-            return false;
-        }
-        if (selectedSizeObj && (
-            selectedSizeObj.is_available === false ||
-            Number(selectedSizeObj.stock ?? 0) < 1
-        )) {
-            toast.error('This variation is out of stock.');
+            toast.error('Please select a weight option.');
             return false;
         }
         return true;
@@ -902,7 +1124,7 @@ const ProductDetail = () => {
     const handleAddToCart = async () => {
         if (!validateSize()) return;
 
-        if (Number(product.stock) <= 0 && !selectedSizeObj) {
+        if (Number(product.stock) <= 0) {
             toast.error('This product is out of stock.');
             return;
         }
@@ -927,7 +1149,7 @@ const ProductDetail = () => {
     const handleBuyNow = async () => {
         if (!validateSize()) return;
 
-        if (Number(product.stock) <= 0 && !selectedSizeObj) {
+        if (Number(product.stock) <= 0) {
             toast.error('This product is out of stock.');
             return;
         }
@@ -947,6 +1169,26 @@ const ProductDetail = () => {
         }
     };
 
+
+    // ── Dynamic JSON-LD Structured Data ────────────────────────────────────────
+
+    useEffect(() => {
+        if (!product) return;
+
+        upsertJsonLdScript(
+            'khajurkart-product-jsonld',
+            buildProductStructuredData(product, reviews)
+        );
+        upsertJsonLdScript(
+            'khajurkart-breadcrumb-jsonld',
+            buildBreadcrumbStructuredData(product)
+        );
+
+        return () => {
+            upsertJsonLdScript('khajurkart-product-jsonld', null);
+            upsertJsonLdScript('khajurkart-breadcrumb-jsonld', null);
+        };
+    }, [product, reviews]);
 
     // ── Breadcrumb Items ───────────────────────────────────────────────────────
 
@@ -1056,9 +1298,9 @@ const ProductDetail = () => {
                         {/* Stock */}
                         <div className="flex items-center gap-2 mb-8">
                             <Package className="w-4 h-4 text-khajur-dark/30" />
-                            <p className={`text-sm font-medium ${(selectedSizeObj ? (selectedSizeObj.is_available !== false && Number(selectedSizeObj.stock ?? 0) > 0) : product.stock > 0) ? 'text-green-600' : 'text-red-500'}`}>
-                                {(selectedSizeObj ? (selectedSizeObj.is_available !== false && Number(selectedSizeObj.stock ?? 0) > 0) : product.stock > 0)
-                                    ? `In Stock (${selectedSizeObj ? selectedSizeObj.stock : product.stock} available)`
+                            <p className={`text-sm font-medium ${product.stock > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                {product.stock > 0
+                                    ? `In Stock (${product.stock} available)`
                                     : 'Out of Stock'}
                             </p>
                         </div>
@@ -1067,68 +1309,24 @@ const ProductDetail = () => {
                         {product.sizes?.length > 0 && (
                             <div className="mb-7">
                                 <label className="block text-sm font-semibold text-khajur-primary mb-3">
-                                    {product.variation_type === 'unit'
-                                        ? 'Select Units'
-                                        : product.variation_type === 'bulk_unit'
-                                            ? 'Select Pouches'
-                                            : product.variation_type === 'ml'
-                                                ? 'Select Volume'
-                                                : 'Select Weight'}
+                                    Select Weight
                                 </label>
                                 <div className="flex flex-wrap gap-2">
                                     {product.sizes.map((size, i) => (
                                         <button
                                             key={i}
                                             onClick={() => setSelectedSize(size.weight)}
-                                            disabled={size.is_available === false || Number(size.stock ?? 0) < 1}
                                             className={`
                         px-5 py-2.5 text-sm font-medium border transition-all
                         ${selectedSize === size.weight
                                                     ? 'bg-khajur-primary text-khajur-cream border-khajur-primary shadow-md'
                                                     : 'bg-white text-khajur-primary border-khajur-border hover:border-khajur-gold'
                                                 }
-                        ${(size.is_available === false || Number(size.stock ?? 0) < 1) ? 'opacity-50 cursor-not-allowed' : ''}
                       `}
                                         >
-                                            {size.weight}{size.is_available === false || Number(size.stock ?? 0) < 1 ? ' — Out of Stock' : ''}
+                                            {size.weight}
                                         </button>
                                     ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {product.variation_type === 'bulk_unit' && product.customization_enabled && (
-                            <div className="mb-7 p-4 border border-khajur-gold/30 bg-khajur-cream/40" style={{ borderRadius: '10px' }}>
-                                <p className="text-sm font-semibold text-khajur-primary mb-3">
-                                    Need a customized quantity or design?
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    <a
-                                        href="tel:+919133105000"
-                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold"
-                                        style={{ borderRadius: '8px' }}
-                                    >
-                                        <Send className="w-4 h-4" />
-                                        Call 9133105000
-                                    </a>
-                                    <a
-                                        href="tel:+919133805000"
-                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-khajur-primary text-white text-xs font-bold"
-                                        style={{ borderRadius: '8px' }}
-                                    >
-                                        <Send className="w-4 h-4" />
-                                        Call 9133805000
-                                    </a>
-                                    <a
-                                        href={`https://wa.me/919133105000?text=${encodeURIComponent(`Hello KhajurKart, I need a customized quantity or design for ${product.name}.`)}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white text-xs font-bold"
-                                        style={{ borderRadius: '8px' }}
-                                    >
-                                        <MessageSquare className="w-4 h-4" />
-                                        WhatsApp Enquiry
-                                    </a>
                                 </div>
                             </div>
                         )}
