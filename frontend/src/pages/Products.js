@@ -405,6 +405,44 @@ const Products = () => {
     // Apply the requested order to the category filter buttons.
     const displayCategories = orderedCategories(categories);
 
+    // ── Dynamic BreadcrumbList JSON-LD ─────────────────────────────────────────
+    useEffect(() => {
+        const siteUrl = 'https://www.khajurkart.com';
+        const items = [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+            { '@type': 'ListItem', position: 2, name: 'Products', item: `${siteUrl}/products` },
+        ];
+
+        if (selected) {
+            const matched = categories.find((c) => c.slug === selected);
+            items.push({
+                '@type': 'ListItem',
+                position: 3,
+                name: matched?.name || selected,
+                item: `${siteUrl}/products?category=${encodeURIComponent(selected)}`,
+            });
+        }
+
+        const scriptId = 'khajurkart-breadcrumb-jsonld';
+        let el = document.getElementById(scriptId);
+        if (!el) {
+            el = document.createElement('script');
+            el.type = 'application/ld+json';
+            el.id = scriptId;
+            document.head.appendChild(el);
+        }
+        el.textContent = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: items,
+        });
+
+        return () => {
+            const existing = document.getElementById(scriptId);
+            if (existing) existing.remove();
+        };
+    }, [selected, categories]);
+
     return (
         <div
             id="main-content"
