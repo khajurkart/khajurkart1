@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -14,6 +14,8 @@ import {
     AlertTriangle,
     MessageSquare,
     ImageOff,
+    Check,
+    Heart,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { toast } from 'sonner';
@@ -1032,6 +1034,213 @@ const ProductImageGallery = ({ product }) => {
     );
 };
 
+const WISHLIST_STORAGE_KEY = 'khajurkart_wishlist';
+
+const readWishlist = () => {
+    try {
+        const raw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
+const writeWishlist = (items) => {
+    try {
+        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(items));
+        window.dispatchEvent(new CustomEvent('khajurkart:wishlist-updated', { detail: items }));
+    } catch {
+        // ignore storage quota errors
+    }
+};
+
+const ProductDetailSkeleton = () => (
+    <div className="min-h-screen py-20 bg-white" role="status" aria-label="Loading product details">
+        <div className="max-w-7xl mx-auto px-6 md:px-12">
+            <div className="h-4 w-32 rounded kk-skeleton mb-6" />
+            <div className="h-4 w-64 rounded kk-skeleton mb-10" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-12">
+                <div className="space-y-4">
+                    <div className="h-[340px] sm:h-[440px] w-full rounded-2xl kk-skeleton" />
+                    <div className="flex gap-2.5">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl kk-skeleton" />
+                        ))}
+                    </div>
+                </div>
+                <div className="space-y-5 pt-2">
+                    <div className="h-3 w-20 rounded kk-skeleton" />
+                    <div className="h-10 w-3/4 rounded kk-skeleton" />
+                    <div className="h-4 w-36 rounded kk-skeleton" />
+                    <div className="h-9 w-40 rounded kk-skeleton" />
+                    <div className="h-4 w-32 rounded kk-skeleton" />
+                    <div className="flex gap-2 pt-2">
+                        {[0, 1, 2].map((i) => (
+                            <div key={i} className="h-10 w-20 rounded kk-skeleton" />
+                        ))}
+                    </div>
+                    <div className="h-10 w-36 rounded kk-skeleton" />
+                    <div className="flex gap-3 pt-2">
+                        <div className="h-12 flex-1 rounded kk-skeleton" />
+                        <div className="h-12 flex-1 rounded kk-skeleton" />
+                        <div className="h-12 w-12 rounded kk-skeleton" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
+const DetailLiquidHeart = ({ product, currentPrice }) => {
+    const productId = product.id ?? product._id;
+    const [wishlisted, setWishlisted] = useState(() =>
+        readWishlist().some((item) => (item.id ?? item) === productId)
+    );
+    const [animating, setAnimating] = useState(false);
+
+    useEffect(() => {
+        const sync = () => {
+            setWishlisted(readWishlist().some((item) => (item.id ?? item) === productId));
+        };
+        window.addEventListener('khajurkart:wishlist-updated', sync);
+        window.addEventListener('storage', sync);
+        return () => {
+            window.removeEventListener('khajurkart:wishlist-updated', sync);
+            window.removeEventListener('storage', sync);
+        };
+    }, [productId]);
+
+    const handleToggle = () => {
+        const current = readWishlist();
+        const exists = current.some((item) => (item.id ?? item) === productId);
+        let next;
+        if (exists) {
+            next = current.filter((item) => (item.id ?? item) !== productId);
+            setWishlisted(false);
+            toast.info(`Removed ${product.name} from wishlist`);
+        } else {
+            next = [
+                ...current.filter((item) => (item.id ?? item) !== productId),
+                {
+                    id: productId,
+                    name: product.name,
+                    image: getImageUrl(product.image) || getImageUrl(product.images?.[0]),
+                    price: Number(currentPrice || product.price || 0),
+                    category: product.category ?? '',
+                },
+            ];
+            setWishlisted(true);
+            setAnimating(true);
+            setTimeout(() => setAnimating(false), 580);
+            toast.success(`${product.name} saved to wishlist`);
+        }
+        writeWishlist(next);
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={handleToggle}
+            aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+            aria-pressed={wishlisted}
+            data-testid="detail-wishlist-button"
+            className={`
+                relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-auto flex-shrink-0
+                border transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-khajur-gold
+                ${wishlisted
+                    ? 'bg-rose-50 border-rose-200 text-rose-500'
+                    : 'bg-white border-khajur-border text-khajur-primary/60 hover:text-rose-500 hover:border-rose-200'
+                }
+            `}
+        >
+            {animating && (
+                <span
+                    aria-hidden="true"
+                    className="kk-heart-ring absolute inset-0 border-2 border-rose-400 pointer-events-none"
+                />
+            )}
+            <Heart
+                className={`w-5 h-5 transition-all duration-300 ${
+                    wishlisted ? 'fill-rose-500 text-rose-500' : 'fill-transparent'
+                } ${animating ? 'kk-heart-pop' : ''}`}
+            />
+        </button>
+    );
+};
+
+const DetailTabBar = ({ tabs, activeTab, onChange, reviewCount }) => {
+    const containerRef = useRef(null);
+    const btnRefs = useRef({});
+    const [pillStyle, setPillStyle] = useState({ opacity: 0, width: 0, transform: 'translateX(0px)' });
+
+    const updatePill = useCallback(() => {
+        const activeBtn = btnRefs.current[activeTab];
+        if (!activeBtn) return;
+        setPillStyle({
+            opacity: 1,
+            width: activeBtn.offsetWidth,
+            height: activeBtn.offsetHeight,
+            transform: `translateX(${activeBtn.offsetLeft}px)`,
+        });
+    }, [activeTab]);
+
+    useEffect(() => {
+        updatePill();
+        window.addEventListener('resize', updatePill);
+        return () => window.removeEventListener('resize', updatePill);
+    }, [updatePill, reviewCount]);
+
+    return (
+        <div className="mb-8 overflow-x-auto">
+            <div
+                ref={containerRef}
+                role="tablist"
+                className="relative inline-flex items-center p-1 bg-khajur-cream border border-khajur-border rounded-full"
+            >
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 left-0 rounded-full bg-khajur-primary shadow-sm transition-all duration-300 ease-out"
+                    style={pillStyle}
+                />
+                {tabs.map((tab) => {
+                    const isActive = activeTab === tab.key;
+                    return (
+                        <button
+                            key={tab.key}
+                            ref={(el) => { btnRefs.current[tab.key] = el; }}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => onChange(tab.key)}
+                            className={`
+                                relative z-10 px-6 py-2.5 text-sm font-medium rounded-full transition-colors duration-200 whitespace-nowrap
+                                ${isActive
+                                    ? 'text-khajur-cream'
+                                    : 'text-khajur-primary/70 hover:text-khajur-primary'
+                                }
+                            `}
+                        >
+                            {tab.label}
+                            {tab.key === 'reviews' && reviewCount > 0 && (
+                                <span
+                                    className={`ml-2 text-xs px-1.5 py-0.5 rounded-full ${
+                                        isActive
+                                            ? 'bg-khajur-gold text-khajur-primary'
+                                            : 'bg-khajur-gold/20 text-khajur-primary'
+                                    }`}
+                                >
+                                    {reviewCount}
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};
+
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const ProductDetail = () => {
@@ -1049,6 +1258,8 @@ const ProductDetail = () => {
     const [quantity, setQuantity] = useState(1);
     const [activeTab, setActiveTab] = useState('description');
     const [loading, setLoading] = useState(true);
+    const [cartBtnState, setCartBtnState] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
+    const [buyBtnState, setBuyBtnState] = useState('idle');
 
     // ── Data Fetching ──────────────────────────────────────────────────────────
 
@@ -1122,50 +1333,69 @@ const ProductDetail = () => {
 
 
     const handleAddToCart = async () => {
-        if (!validateSize()) return;
+        if (!validateSize() || cartBtnState === 'loading') return;
 
         if (Number(product.stock) <= 0) {
             toast.error('This product is out of stock.');
             return;
         }
 
-        const success = await addToCart(
-            product.id ?? product._id,
-            quantity,
-            selectedSize,
-            {
-                ...product,
-                price: Number(currentPrice),
-            }
-        );
+        setCartBtnState('loading');
+        try {
+            const success = await addToCart(
+                product.id ?? product._id,
+                quantity,
+                selectedSize,
+                {
+                    ...product,
+                    price: Number(currentPrice),
+                }
+            );
 
-        if (success) {
-            toast.success(`${product.name} added to cart!`);
+            if (success) {
+                setCartBtnState('success');
+                toast.success(`${product.name} added to cart!`);
+                setTimeout(() => setCartBtnState('idle'), 1500);
+            } else {
+                setCartBtnState('error');
+                setTimeout(() => setCartBtnState('idle'), 1200);
+            }
+        } catch {
+            setCartBtnState('error');
+            toast.error('Failed to add to cart.');
+            setTimeout(() => setCartBtnState('idle'), 1200);
         }
     };
 
-
-
     const handleBuyNow = async () => {
-        if (!validateSize()) return;
+        if (!validateSize() || buyBtnState === 'loading') return;
 
         if (Number(product.stock) <= 0) {
             toast.error('This product is out of stock.');
             return;
         }
 
-        const success = await addToCart(
-            product.id ?? product._id,
-            quantity,
-            selectedSize,
-            {
-                ...product,
-                price: Number(currentPrice),
-            }
-        );
+        setBuyBtnState('loading');
+        try {
+            const success = await addToCart(
+                product.id ?? product._id,
+                quantity,
+                selectedSize,
+                {
+                    ...product,
+                    price: Number(currentPrice),
+                }
+            );
 
-        if (success) {
-            navigate('/cart');
+            if (success) {
+                setBuyBtnState('success');
+                navigate('/cart');
+            } else {
+                setBuyBtnState('idle');
+            }
+        } catch {
+            setBuyBtnState('idle');
+            toast.error('Failed to proceed to cart.');
         }
     };
 
@@ -1209,12 +1439,7 @@ const ProductDetail = () => {
     // ── Render States ──────────────────────────────────────────────────────────
 
     if (loading) {
-        return (
-            <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-khajur-dark/40">
-                <Loader2 className="w-8 h-8 animate-spin" />
-                <p className="text-sm">Loading product…</p>
-            </div>
-        );
+        return <ProductDetailSkeleton />;
     }
 
     if (!product) {
@@ -1343,63 +1568,76 @@ const ProductDetail = () => {
                             />
                         </div>
 
-                        {/* CTA Buttons */}
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <button
-                                onClick={handleAddToCart}
-                                disabled={product.stock === 0}
-                                className="
+                        {/* CTA Buttons (Button to Progress + Liquid Heart) */}
+                        <div className="flex items-stretch gap-3">
+                            <div className="flex flex-1 flex-col sm:flex-row gap-3">
+                                <button
+                                    onClick={handleAddToCart}
+                                    disabled={product.stock === 0 || cartBtnState === 'loading'}
+                                    className={`
                   flex-1 flex items-center justify-center gap-2
-                  bg-khajur-primary text-khajur-cream hover:bg-khajur-primary/90
                   px-8 py-4 text-xs font-bold uppercase tracking-widest
-                  transition-colors border border-transparent hover:border-khajur-gold
+                  transition-all duration-300 border border-transparent
                   disabled:opacity-50 disabled:cursor-not-allowed
-                "
-                            >
-                                <ShoppingCart className="w-4 h-4" />
-                                Add to Cart
-                            </button>
-                            <button
-                                onClick={handleBuyNow}
-                                disabled={product.stock === 0}
-                                className="
-                  flex-1 bg-khajur-gold text-khajur-primary hover:bg-khajur-gold/90
+                  ${cartBtnState === 'success'
+                                            ? 'bg-emerald-700 text-white'
+                                            : cartBtnState === 'error'
+                                                ? 'bg-red-600 text-white'
+                                                : 'bg-khajur-primary text-khajur-cream hover:bg-khajur-primary/90 hover:border-khajur-gold'
+                                        }
+                `}
+                                >
+                                    {cartBtnState === 'loading' ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            Adding…
+                                        </>
+                                    ) : cartBtnState === 'success' ? (
+                                        <>
+                                            <Check className="w-4 h-4 kk-success-pop" />
+                                            Added!
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ShoppingCart className="w-4 h-4" />
+                                            Add to Cart
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    onClick={handleBuyNow}
+                                    disabled={product.stock === 0 || buyBtnState === 'loading'}
+                                    className="
+                  flex-1 flex items-center justify-center gap-2
+                  bg-khajur-gold text-khajur-primary hover:bg-khajur-gold/90
                   px-8 py-4 text-xs font-bold uppercase tracking-widest
-                  transition-colors disabled:opacity-50 disabled:cursor-not-allowed
+                  transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed
                 "
-                            >
-                                Buy Now
-                            </button>
+                                >
+                                    {buyBtnState === 'loading' ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            Preparing…
+                                        </>
+                                    ) : (
+                                        'Buy Now'
+                                    )}
+                                </button>
+                            </div>
+                            <DetailLiquidHeart product={product} currentPrice={currentPrice} />
                         </div>
                     </div>
                 </div>
 
-                {/* ── Tabs ─────────────────────────────────────────────────────────── */}
+                {/* ── Tabs (Tab Pill Glide) ────────────────────────────────────────── */}
                 <div className="max-w-5xl mx-auto">
 
-                    {/* Tab Bar */}
-                    <div className="flex border-b border-khajur-border mb-8">
-                        {TABS.map((tab) => (
-                            <button
-                                key={tab.key}
-                                onClick={() => setActiveTab(tab.key)}
-                                className={`
-                  px-6 py-3.5 text-sm font-medium transition-colors
-                  ${activeTab === tab.key
-                                        ? 'border-b-2 border-khajur-gold text-khajur-primary -mb-px'
-                                        : 'text-khajur-dark/50 hover:text-khajur-primary'
-                                    }
-                `}
-                            >
-                                {tab.label}
-                                {tab.key === 'reviews' && reviews.length > 0 && (
-                                    <span className="ml-1.5 text-xs bg-khajur-gold/20 text-khajur-primary px-1.5 py-0.5 rounded-full">
-                                        {reviews.length}
-                                    </span>
-                                )}
-                            </button>
-                        ))}
-                    </div>
+                    <DetailTabBar
+                        tabs={TABS}
+                        activeTab={activeTab}
+                        onChange={setActiveTab}
+                        reviewCount={reviews.length}
+                    />
 
                     {/* Description Tab */}
                     {activeTab === 'description' && (
