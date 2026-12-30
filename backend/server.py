@@ -2955,11 +2955,15 @@ async def create_razorpay_order(
 
     try:
         amount_paise = int(round(float(saved_order["total_amount"]) * 100))
-        if amount_paise <= 0:
-            raise HTTPException(status_code=400, detail="Order amount must be greater than zero")
+        if amount_paise < 100:
+            raise HTTPException(
+                status_code=400,
+                detail="Order amount must be at least 100 paise (₹1.00)",
+            )
         razorpay_order = razorpay_client.order.create({
             "amount": amount_paise,
-            "currency": order.currency,
+            "currency": order.currency or "INR",
+            "receipt": str(order.order_id)[:40],
             "payment_capture": 1,
         })
         await db.orders.update_one(
@@ -2968,13 +2972,20 @@ async def create_razorpay_order(
         )
         return {
             "id": razorpay_order["id"],
+            "order_id": razorpay_order["id"],
             "amount": razorpay_order["amount"],
             "currency": razorpay_order["currency"],
             "key_id": os.environ["RAZORPAY_KEY_ID"],
         }
+    except razorpay.errors.BadRequestError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except razorpay.errors.ServerError as e:
+        raise HTTPException(status_code=500, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
+        if "authentication" in str(e).lower() or "401" in str(e):
+            raise HTTPException(status_code=401, detail="Razorpay authentication failed")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -2982,6 +2993,14 @@ async def create_razorpay_order(
 async def verify_razorpay_payment(
     payment_data: RazorpayVerify, current_user: dict = Depends(get_current_user)
 ):
+    if (
+        not payment_data.order_id
+        or not payment_data.razorpay_order_id
+        or not payment_data.razorpay_payment_id
+        or not payment_data.razorpay_signature
+    ):
+        raise HTTPException(status_code=400, detail="Missing required payment verification fields")
+
     try:
         order = await db.orders.find_one(
             {"id": payment_data.order_id, "user_id": current_user["id"]}, {"_id": 0}
