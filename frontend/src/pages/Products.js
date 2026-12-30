@@ -260,13 +260,10 @@ const SortDropdown = ({ value, onChange }) => {
     };
 
     return (
-        <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-                <ArrowUpDown className="w-4 h-4 text-khajur-gold" />
-                <span className="text-xs uppercase tracking-widest font-medium text-khajur-dark/50">
-                    Sort By
-                </span>
-            </div>
+        <div className="flex items-center gap-2.5 flex-shrink-0">
+            <span className="hidden sm:inline text-[11px] uppercase tracking-widest font-semibold text-khajur-dark/45">
+                Sort By
+            </span>
 
             <div className="relative" ref={dropdownRef}>
                 <button
@@ -276,20 +273,24 @@ const SortDropdown = ({ value, onChange }) => {
                     aria-expanded={isOpen}
                     aria-haspopup="listbox"
                     className={`
-                        flex items-center justify-between gap-8
-                        min-w-[175px] px-4 py-2 rounded-sm text-xs font-medium
-                        border transition-all duration-200 cursor-pointer
+                        flex items-center justify-between gap-3
+                        min-w-[195px] pl-2 pr-3.5 py-1.5 rounded-full text-xs font-semibold
+                        border transition-all duration-200 cursor-pointer shadow-sm
                         bg-[#F8F4EC] text-khajur-primary
                         ${isOpen
-                            ? 'border-khajur-primary ring-2 ring-khajur-primary/20'
-                            : 'border-khajur-border hover:border-khajur-primary'
+                            ? 'border-khajur-gold ring-2 ring-khajur-gold/25 bg-white'
+                            : 'border-khajur-border hover:border-khajur-gold hover:bg-white'
                         }
                     `}
                 >
-                    <span>{selectedLabel}</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                        <span className="w-7 h-7 rounded-full bg-khajur-primary text-khajur-gold flex items-center justify-center flex-shrink-0">
+                            <ArrowUpDown className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="truncate">{selectedLabel}</span>
+                    </span>
                     <ChevronDown
-                        className={`w-4 h-4 text-khajur-primary transition-transform duration-200 ${isOpen ? 'rotate-180' : 'rotate-0'
-                            }`}
+                        className={`w-4 h-4 text-khajur-gold flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : 'rotate-0'}`}
                     />
                 </button>
 
@@ -297,37 +298,45 @@ const SortDropdown = ({ value, onChange }) => {
                     <div
                         role="listbox"
                         className="
-                            absolute right-0 top-full mt-1 z-50
-                            min-w-[175px] bg-[#F8F4EC]
-                            border border-khajur-primary/20
-                            rounded-sm shadow-lg overflow-hidden
+                            absolute right-0 top-full mt-2 z-50
+                            min-w-[220px] bg-[#FDFBF7]
+                            border border-khajur-gold/30
+                            rounded-2xl shadow-[0_12px_32px_rgba(15,61,46,0.14)]
+                            p-2 space-y-1
                         "
                     >
+                        <p className="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-khajur-gold">
+                            Sort Order
+                        </p>
+
                         {SORT_OPTIONS.map((option, index) => {
                             const isActive = option.value === value;
                             return (
                                 <React.Fragment key={option.value}>
                                     {index === 3 && (
-                                        <div className="h-px bg-khajur-primary/10 mx-3" />
+                                        <div className="h-px bg-khajur-gold/20 my-1.5 mx-2" />
                                     )}
                                     <button
+                                        type="button"
                                         role="option"
                                         aria-selected={isActive}
                                         onClick={() => handleSelect(option.value)}
                                         className={`
-                                            w-full flex items-center justify-between
-                                            px-4 py-3 text-xs font-medium text-left
-                                            transition-all duration-150 cursor-pointer
+                                            w-full flex items-center justify-between gap-3
+                                            px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left
+                                            transition-colors duration-150 cursor-pointer
                                             ${isActive
-                                                ? 'bg-khajur-primary text-khajur-cream'
-                                                : 'text-khajur-primary hover:bg-khajur-primary/10'
+                                                ? 'bg-khajur-primary text-khajur-cream shadow-sm'
+                                                : 'text-khajur-primary hover:bg-[#F3EDE0]'
                                             }
                                         `}
                                     >
                                         <span>{option.label}</span>
-                                        {isActive && (
-                                            <Check className="w-3.5 h-3.5 text-khajur-gold flex-shrink-0" />
-                                        )}
+                                        {isActive ? (
+                                            <span className="w-5 h-5 rounded-full bg-khajur-gold/20 flex items-center justify-center flex-shrink-0">
+                                                <Check className="w-3 h-3 text-khajur-gold" />
+                                            </span>
+                                        ) : null}
                                     </button>
                                 </React.Fragment>
                             );
