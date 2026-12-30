@@ -265,16 +265,16 @@ const ExpandableSearchForm = ({ value, onChange, onSubmit }) => {
         <form
             ref={wrapperRef}
             onSubmit={handleFormSubmit}
-            className="hidden md:flex items-center"
+            className="hidden md:flex items-center relative w-9 h-9 flex-shrink-0 z-20"
             data-testid="navbar-expandable-search"
         >
             <div
                 className={`
-                    relative flex items-center rounded-full border overflow-hidden
+                    absolute right-0 top-1/2 -translate-y-1/2 flex items-center rounded-full border overflow-hidden
                     transition-all duration-300 ease-out
                     ${expanded
-                        ? 'w-56 lg:w-64 bg-white/10 border-khajur-gold px-3 shadow-sm'
-                        : 'w-9 h-9 bg-transparent border-white/15 hover:border-khajur-gold justify-center'
+                        ? 'w-60 lg:w-72 bg-khajur-primary border-khajur-gold px-3 shadow-[0_6px_24px_rgba(0,0,0,0.35)]'
+                        : 'w-9 h-9 bg-transparent border-white/20 hover:border-khajur-gold justify-center'
                     }
                 `}
             >
@@ -446,26 +446,26 @@ const Navbar = () => {
                     }
                 `}
             >
-                <div className="max-w-7xl mx-auto px-6 md:px-12">
-                    <div className="flex items-center justify-between h-20">
+                <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12">
+                    <div className="flex items-center justify-between gap-4 lg:gap-6 h-20">
                         {/* Logo */}
                         <Link
                             to="/"
-                            className="flex items-center gap-3 group flex-shrink-0"
+                            className="flex items-center gap-2.5 lg:gap-3 group flex-shrink-0"
                         >
                             <img
                                 src="https://res.cloudinary.com/dwpqa8pgl/image/upload/v1793271239/Logo_g13mmz.png"
                                 alt="KhajurKart"
-                                className="h-14 w-auto"
+                                className="h-12 lg:h-14 w-auto"
                             />
 
-                            <span className="font-serif text-2xl font-bold text-khajur-gold group-hover:text-khajur-gold/80 transition-colors">
+                            <span className="font-serif text-xl lg:text-2xl font-bold text-khajur-gold group-hover:text-khajur-gold/80 transition-colors whitespace-nowrap">
                                 KhajurKart
                             </span>
                         </Link>
 
                         {/* Desktop Navigation Links */}
-                        <div className="hidden md:flex items-center justify-center flex-1 gap-6">
+                        <div className="hidden md:flex items-center justify-center flex-1 min-w-0 gap-4 lg:gap-6">
                             {links.map((link) => (
                                 <NavLink
                                     key={link.to}
@@ -477,7 +477,7 @@ const Navbar = () => {
                         </div>
 
                         {/* Right Actions */}
-                        <div className="flex items-center gap-5 flex-shrink-0">
+                        <div className="flex items-center gap-4 lg:gap-5 flex-shrink-0">
                             <div className="hidden md:flex items-center">
                                 <ExpandableSearchForm
                                     value={query}
