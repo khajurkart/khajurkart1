@@ -871,58 +871,6 @@ const ProductModal = ({ editingProduct, formData, setFormData, categories, onSub
     );
 };
 
-// ─── 4. Toggle Squash Switch ───────────────────────────────────────────────────
-
-const SquashToggle = ({ checked, onToggle, label, testId, size = 'md' }) => {
-    const [squashing, setSquashing] = useState(false);
-
-    const handleClick = () => {
-        setSquashing(true);
-        setTimeout(() => setSquashing(false), 340);
-        onToggle();
-    };
-
-    const isSmall = size === 'sm';
-
-    return (
-        <button
-            type="button"
-            role="switch"
-            aria-checked={checked}
-            aria-label={label}
-            data-testid={testId}
-            onClick={handleClick}
-            className="inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-khajur-gold rounded-full group cursor-pointer"
-        >
-            <span
-                className={`
-                    relative inline-flex items-center rounded-full transition-colors duration-250
-                    ${isSmall ? 'w-9 h-5' : 'w-11 h-6'}
-                    ${checked ? 'bg-green-500' : 'bg-red-300'}
-                `}
-            >
-                <span
-                    className={`
-                        inline-block rounded-full bg-white shadow-sm transition-transform duration-250 ease-out
-                        ${isSmall ? 'w-3.5 h-3.5' : 'w-4 h-4'}
-                        ${checked
-                            ? isSmall ? 'translate-x-4.5' : 'translate-x-6'
-                            : 'translate-x-1'
-                        }
-                        ${squashing ? 'kk-toggle-squash' : ''}
-                    `}
-                    style={{
-                        transform: `translateX(${checked ? (isSmall ? 18 : 24) : 4}px)`,
-                    }}
-                />
-            </span>
-            <span className={`font-semibold ${isSmall ? 'text-[10px]' : 'text-xs'} ${checked ? 'text-green-600' : 'text-red-500'}`}>
-                {checked ? 'In Stock' : 'Out of Stock'}
-            </span>
-        </button>
-    );
-};
-
 // ─── 8. Hold to Confirm Delete Button ──────────────────────────────────────────
 
 const HoldToConfirmButton = ({
@@ -1115,16 +1063,28 @@ const MobileProductCard = ({ product, onEdit, onDelete, onToggleStock, deletingI
                     )}
                 </div>
 
-                {/* Status toggle (Toggle Squash) */}
+                {/* Status toggle */}
                 <div className="flex flex-col items-center justify-center py-2.5 px-2">
                     <p className="text-[9px] uppercase tracking-wider text-khajur-dark/40 font-bold mb-1">Status</p>
-                    <SquashToggle
-                        checked={inStock}
-                        onToggle={() => onToggleStock(product)}
-                        label={`Toggle stock for ${product.name}`}
-                        testId={`toggle-stock-${product.id}`}
-                        size="sm"
-                    />
+                    <button
+                        type="button"
+                        onClick={() => onToggleStock(product)}
+                        className="flex items-center gap-1 hover:opacity-70 transition-opacity"
+                        data-testid={`toggle-stock-${product.id}`}
+                        aria-label={`Toggle stock for ${product.name}`}
+                    >
+                        {inStock ? (
+                            <>
+                                <ToggleRight className="w-5 h-5 text-green-500" />
+                                <span className="text-[10px] font-bold text-green-600">In Stock</span>
+                            </>
+                        ) : (
+                            <>
+                                <ToggleLeft className="w-5 h-5 text-red-400" />
+                                <span className="text-[10px] font-bold text-red-500">Out of Stock</span>
+                            </>
+                        )}
+                    </button>
                 </div>
 
                 {/* Featured */}
@@ -1275,14 +1235,27 @@ const ProductTable = ({ items, showCategoryColumn = true, onEdit, onDelete, onTo
                                     </div>
                                 </td>
 
-                                {/* Status toggle (Toggle Squash) */}
+                                {/* Status toggle */}
                                 <td className="px-4 py-3.5">
-                                    <SquashToggle
-                                        checked={product.stock > 0}
-                                        onToggle={() => onToggleStock(product)}
-                                        label={`Toggle stock for ${product.name}`}
-                                        testId={`toggle-stock-${product.id}`}
-                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => onToggleStock(product)}
+                                        className="flex items-center gap-1.5 hover:opacity-70 transition-opacity"
+                                        data-testid={`toggle-stock-${product.id}`}
+                                        aria-label={`Toggle stock for ${product.name}`}
+                                    >
+                                        {product.stock > 0 ? (
+                                            <>
+                                                <ToggleRight className="w-6 h-6 text-green-500" />
+                                                <span className="text-xs font-semibold text-green-600">In Stock</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <ToggleLeft className="w-6 h-6 text-red-400" />
+                                                <span className="text-xs font-semibold text-red-500">Out of Stock</span>
+                                            </>
+                                        )}
+                                    </button>
                                 </td>
 
                                 {/* Actions */}
