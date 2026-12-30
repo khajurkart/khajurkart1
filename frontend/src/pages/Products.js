@@ -11,6 +11,8 @@ import {
     ChevronDown,
     Check,
     AlertTriangle,
+    Search,
+    X,
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -88,7 +90,7 @@ const ProductSkeletonGrid = () => (
 
 // ─── Empty & Error States ─────────────────────────────────────────────────────
 
-const EmptyState = ({ category, onReset }) => (
+const EmptyState = ({ category, searchQuery, onReset }) => (
     <div className="flex flex-col items-center justify-center py-28 gap-6 text-center kk-fade-in">
         <div className="w-16 h-16 flex items-center justify-center bg-khajur-cream rounded-full">
             <PackageSearch className="w-7 h-7 text-khajur-dark/25" />
@@ -100,13 +102,15 @@ const EmptyState = ({ category, onReset }) => (
             </p>
 
             <p className="text-sm text-khajur-dark/50 max-w-xs">
-                {category
-                    ? `We couldn't find any products in "${category}". Try a different category.`
-                    : 'No products are available at the moment. Check back soon.'}
+                {searchQuery
+                    ? `No products matched "${searchQuery}". Try a different keyword.`
+                    : category
+                        ? `We couldn't find any products in "${category}". Try a different category.`
+                        : 'No products are available at the moment. Check back soon.'}
             </p>
         </div>
 
-        {category && (
+        {(category || searchQuery) && (
             <button
                 onClick={onReset}
                 className="
@@ -284,9 +288,8 @@ const SortDropdown = ({ value, onChange }) => {
                 >
                     <span>{selectedLabel}</span>
                     <ChevronDown
-                        className={`w-4 h-4 text-khajur-primary transition-transform duration-200 ${
-                            isOpen ? 'rotate-180' : 'rotate-0'
-                        }`}
+                        className={`w-4 h-4 text-khajur-primary transition-transform duration-200 ${isOpen ? 'rotate-180' : 'rotate-0'
+                            }`}
                     />
                 </button>
 
@@ -350,6 +353,16 @@ const Products = () => {
 
     const [selected, setSelected] = useState(searchParams.get('category') || '');
     const [sortBy, setSortBy] = useState('featured');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+    const mobileSearchInputRef = useRef(null);
+
+    useEffect(() => {
+        if (mobileSearchOpen && mobileSearchInputRef.current) {
+            const timer = setTimeout(() => mobileSearchInputRef.current?.focus(), 140);
+            return () => clearTimeout(timer);
+        }
+    }, [mobileSearchOpen]);
 
     useEffect(() => {
         document.title = 'Our Products — KhajurKart';
@@ -406,7 +419,17 @@ const Products = () => {
     }, [fetchProducts]);
 
     const displayProducts = useMemo(() => {
-        const items = [...products];
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = q
+            ? products.filter(
+                (p) =>
+                    p.name?.toLowerCase().includes(q) ||
+                    p.category?.toLowerCase().includes(q) ||
+                    p.description?.toLowerCase().includes(q)
+            )
+            : products;
+
+        const items = [...filtered];
         const compareStock = (a, b) => {
             const aOut = Number(a.stock ?? 0) <= 0;
             const bOut = Number(b.stock ?? 0) <= 0;
@@ -425,7 +448,7 @@ const Products = () => {
             default:
                 return items.sort(compareStock);
         }
-    }, [products, sortBy]);
+    }, [products, sortBy, searchQuery]);
 
     const handleCategory = (slug) => {
         navigate(slug ? `/products?category=${encodeURIComponent(slug)}` : '/products');
@@ -485,10 +508,88 @@ const Products = () => {
                         Collection
                     </p>
 
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div className="flex items-center justify-between gap-3">
                         <h1 className="font-serif text-4xl md:text-5xl font-medium text-khajur-primary leading-tight">
                             Our Products
                         </h1>
+
+                        {/* Mobile-only search toggle beside "Our Products" heading */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (mobileSearchOpen) {
+                                    setSearchQuery('');
+                                    setMobileSearchOpen(false);
+                                } else {
+                                    setMobileSearchOpen(true);
+                                }
+                            }}
+                            aria-label={mobileSearchOpen ? 'Close product search' : 'Search products'}
+                            aria-expanded={mobileSearchOpen}
+                            data-testid="mobile-products-search-toggle"
+                            className={`
+                                md:hidden flex-shrink-0 w-10 h-10 rounded-full border
+                                flex items-center justify-center transition-all duration-200
+                                ${mobileSearchOpen
+                                    ? 'bg-khajur-primary border-khajur-primary text-khajur-cream shadow-sm'
+                                    : 'bg-[#F8F4EC] border-khajur-border text-khajur-primary hover:border-khajur-gold'
+                                }
+                            `}
+                        >
+                            {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+                        </button>
+                    </div>
+
+                    {/* Mobile-only expandable full-width search bar below heading */}
+                    <div
+                        className={`
+                            md:hidden overflow-hidden transition-all duration-300 ease-out
+                            ${mobileSearchOpen ? 'max-h-20 opacity-100 mt-4' : 'max-h-0 opacity-0 mt-0'}
+                        `}
+                    >
+                        <div className="flex items-center w-full bg-[#F8F4EC] border border-khajur-primary/40 focus-within:border-khajur-gold focus-within:ring-2 focus-within:ring-khajur-gold/20 rounded-full px-3.5 py-2 shadow-sm">
+                            <Search className="w-4 h-4 text-khajur-primary/60 flex-shrink-0" />
+                            <input
+                                ref={mobileSearchInputRef}
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setSearchQuery('');
+                                        setMobileSearchOpen(false);
+                                    }
+                                }}
+                                placeholder="Search products..."
+                                aria-label="Search products"
+                                tabIndex={mobileSearchOpen ? 0 : -1}
+                                className="flex-1 min-w-0 bg-transparent text-sm text-khajur-primary placeholder:text-khajur-dark/40 px-2.5 focus:outline-none"
+                                data-testid="mobile-products-search-input"
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearchQuery('');
+                                        mobileSearchInputRef.current?.focus();
+                                    }}
+                                    aria-label="Clear search"
+                                    className="p-1 text-khajur-dark/45 hover:text-khajur-primary flex-shrink-0"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    setMobileSearchOpen(false);
+                                }}
+                                className="ml-1 pl-2 border-l border-khajur-border text-[10px] font-bold uppercase tracking-wider text-khajur-dark/55 hover:text-khajur-primary flex-shrink-0"
+                            >
+                                Close
+                            </button>
+                        </div>
                     </div>
 
                     <p className="text-sm text-khajur-dark/50 mt-3 max-w-xl leading-relaxed">
@@ -529,7 +630,12 @@ const Products = () => {
                 ) : displayProducts.length === 0 ? (
                     <EmptyState
                         category={selected}
-                        onReset={() => handleCategory('')}
+                        searchQuery={searchQuery}
+                        onReset={() => {
+                            setSearchQuery('');
+                            setMobileSearchOpen(false);
+                            handleCategory('');
+                        }}
                     />
                 ) : (
                     <div
