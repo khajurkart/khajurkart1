@@ -1,31 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, ImageOff, Loader2, Check, Heart } from 'lucide-react';
+import { ShoppingCart, ImageOff, Loader2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { toast } from 'sonner';
-
-// ─── Wishlist Persistence Helper (deduplicated) ────────────────────────────────
-
-const WISHLIST_STORAGE_KEY = 'khajurkart_wishlist';
-
-const readWishlist = () => {
-    try {
-        const raw = localStorage.getItem(WISHLIST_STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-};
-
-const writeWishlist = (items) => {
-    try {
-        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(items));
-        window.dispatchEvent(new CustomEvent('khajurkart:wishlist-updated', { detail: items }));
-    } catch {
-        // ignore storage quota errors
-    }
-};
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -105,100 +82,14 @@ const OutOfStockBadge = () => (
     </div>
 );
 
-// ─── Liquid Heart Wishlist Button ──────────────────────────────────────────────
-
-const LiquidHeartButton = ({ product, className = '' }) => {
-    const productId = product.id ?? product._id;
-    const [wishlisted, setWishlisted] = useState(() =>
-        readWishlist().some((item) => (item.id ?? item) === productId)
-    );
-    const [animating, setAnimating] = useState(false);
-
-    useEffect(() => {
-        const sync = () => {
-            setWishlisted(readWishlist().some((item) => (item.id ?? item) === productId));
-        };
-        window.addEventListener('khajurkart:wishlist-updated', sync);
-        window.addEventListener('storage', sync);
-        return () => {
-            window.removeEventListener('khajurkart:wishlist-updated', sync);
-            window.removeEventListener('storage', sync);
-        };
-    }, [productId]);
-
-    const toggleWishlist = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        const current = readWishlist();
-        const exists = current.some((item) => (item.id ?? item) === productId);
-
-        let next;
-        if (exists) {
-            next = current.filter((item) => (item.id ?? item) !== productId);
-            setWishlisted(false);
-            toast.info(`Removed ${product.name} from wishlist`);
-        } else {
-            next = [
-                ...current.filter((item) => (item.id ?? item) !== productId),
-                {
-                    id: productId,
-                    name: product.name,
-                    image: getPrimaryProductImage(product),
-                    price: getDisplayPrice(product),
-                    category: product.category ?? '',
-                },
-            ];
-            setWishlisted(true);
-            setAnimating(true);
-            setTimeout(() => setAnimating(false), 580);
-            toast.success(`${product.name} saved to wishlist`);
-        }
-
-        writeWishlist(next);
-    };
-
-    return (
-        <button
-            type="button"
-            onClick={toggleWishlist}
-            aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-            aria-pressed={wishlisted}
-            data-testid={`wishlist-btn-${productId}`}
-            className={`
-                relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9
-                rounded-full bg-white/90 backdrop-blur-sm border shadow-sm
-                transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-khajur-gold
-                ${wishlisted
-                    ? 'border-rose-200 text-rose-500'
-                    : 'border-khajur-border text-khajur-primary/60 hover:text-rose-500 hover:border-rose-200'
-                }
-                ${className}
-            `}
-        >
-            {animating && (
-                <span
-                    aria-hidden="true"
-                    className="kk-heart-ring absolute inset-0 rounded-full border-2 border-rose-400 pointer-events-none"
-                />
-            )}
-            <Heart
-                className={`w-4 h-4 transition-all duration-300 ${
-                    wishlisted ? 'fill-rose-500 text-rose-500' : 'fill-transparent'
-                } ${animating ? 'kk-heart-pop' : ''}`}
-            />
-        </button>
-    );
-};
-
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const ProductCard = ({ product }) => {
     const { addToCart } = useCart();
-    const [btnState, setBtnState] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
+    const [adding, setAdding] = useState(false);
     const [imgError, setImgError] = useState(false);
 
-    // ── Velocity Tilt State (desktop pointer only, respects reduced motion) ───
+    // ── 7. Velocity Tilt (desktop pointer only, respects reduced motion) ──────
     const cardRef = useRef(null);
     const lastPointerRef = useRef({ x: 0, y: 0, t: 0 });
     const [tiltStyle, setTiltStyle] = useState({
@@ -249,16 +140,14 @@ const ProductCard = ({ product }) => {
     const displayPrice = getDisplayPrice(product);
     const isOutOfStock = product.stock === 0;
     const productUrl = `/product/${product.id}?category=${product.category ?? ''}`;
-    const isBusy = btnState === 'loading';
 
-    // ── Button-to-Progress Add to Cart ────────────────────────────────────────
     const handleAddToCart = async (e) => {
         e.preventDefault();
         e.stopPropagation();
 
-        if (isOutOfStock || isBusy) return;
+        if (isOutOfStock || adding) return;
 
-        setBtnState('loading');
+        setAdding(true);
 
         try {
             const productId = product.id ?? product._id;
@@ -275,18 +164,13 @@ const ProductCard = ({ product }) => {
             );
 
             if (success) {
-                setBtnState('success');
                 toast.success(`${product.name} added to cart!`);
-                setTimeout(() => setBtnState('idle'), 1400);
-            } else {
-                setBtnState('error');
-                setTimeout(() => setBtnState('idle'), 1200);
             }
         } catch (error) {
             console.error('Failed to add product to cart:', error);
-            setBtnState('error');
             toast.error('Failed to add to cart. Please try again.');
-            setTimeout(() => setBtnState('idle'), 1200);
+        } finally {
+            setAdding(false);
         }
     };
 
@@ -312,12 +196,6 @@ const ProductCard = ({ product }) => {
             {/* ── Badges ─────────────────────────────────────────────────────────── */}
             {hasDiscount && !isOutOfStock && <DiscountBadge discount={discount} />}
             {isOutOfStock && <OutOfStockBadge />}
-
-            {/* ── Liquid Heart Wishlist Button ───────────────────────────────────── */}
-            <LiquidHeartButton
-                product={product}
-                className="absolute top-2.5 left-2.5 z-10"
-            />
 
             {/* ── Product Image ───────────────────────────────────────────────────── */}
             <Link to={productUrl} aria-label={`View ${product.name}`}>
@@ -378,7 +256,7 @@ const ProductCard = ({ product }) => {
                     {stripHtml(product.description)}
                 </p>
 
-                {/* ── Price + Button-to-Progress Cart Control ───────────────────────── */}
+                {/* ── Price + Cart ──────────────────────────────────────────────────── */}
                 <div className="flex items-end justify-between mt-2 sm:mt-3 gap-1.5 sm:gap-2">
 
                     {/* Price Block */}
@@ -407,40 +285,31 @@ const ProductCard = ({ product }) => {
                         </div>
                     </div>
 
-                    {/* Add to Cart (Button to Progress) */}
+                    {/* Add to Cart */}
                     <button
                         onClick={handleAddToCart}
-                        disabled={isOutOfStock || isBusy}
+                        disabled={isOutOfStock || adding}
                         aria-label={
                             isOutOfStock
                                 ? `${product.name} is out of stock`
-                                : btnState === 'success'
-                                    ? `${product.name} added to cart`
-                                    : `Add ${product.name} to cart`
+                                : `Add ${product.name} to cart`
                         }
                         className={`
-              flex-shrink-0 flex items-center justify-center rounded-lg
+              flex-shrink-0 flex items-center justify-center
               w-9 h-9 sm:w-11 sm:h-11 transition-all duration-300
               ${isOutOfStock
                                 ? 'bg-khajur-border text-khajur-dark/30 cursor-not-allowed'
-                                : btnState === 'loading'
-                                    ? 'bg-khajur-primary text-khajur-cream cursor-wait scale-95 rounded-full'
-                                    : btnState === 'success'
-                                        ? 'bg-emerald-700 text-white scale-105 rounded-full'
-                                        : btnState === 'error'
-                                            ? 'bg-red-600 text-white scale-95'
-                                            : 'bg-khajur-primary text-khajur-cream hover:bg-khajur-gold hover:text-khajur-primary hover:scale-105'
+                                : adding
+                                    ? 'bg-khajur-primary text-khajur-cream cursor-wait scale-95'
+                                    : 'bg-khajur-primary text-khajur-cream hover:bg-khajur-gold hover:text-khajur-primary hover:scale-105'
                             }
             `}
                         data-testid={`add-to-cart-${product.id}`}
                     >
-                        {btnState === 'loading' ? (
-                            <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
-                        ) : btnState === 'success' ? (
-                            <Check className="w-4 h-4 kk-success-pop" />
-                        ) : (
-                            <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        )}
+                        {adding
+                            ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
+                            : <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        }
                     </button>
                 </div>
             </div>
