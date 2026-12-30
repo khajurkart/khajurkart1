@@ -217,39 +217,128 @@ const NavLink = ({ to, label, isActive, onClick, testId }) => (
     </Link>
 );
 
-// ─── Search Form ──────────────────────────────────────────────────────────────
+// ─── 1. Desktop Expandable Search Form ────────────────────────────────────────
 
-const SearchForm = ({
-    value,
-    onChange,
-    onSubmit,
-    className = '',
-}) => (
-    <form onSubmit={onSubmit} className={className}>
-        <div className="relative">
-            <label htmlFor="search-input" className="sr-only">
-                Search products
-            </label>
+const ExpandableSearchForm = ({ value, onChange, onSubmit }) => {
+    const [expanded, setExpanded] = useState(false);
+    const inputRef = useRef(null);
+    const wrapperRef = useRef(null);
 
-            <input
-                id="search-input"
-                type="text"
-                placeholder="Search..."
-                value={value}
-                onChange={onChange}
-                className="w-40 bg-white/5 border border-white/10 hover:border-white/40 focus:border-khajur-gold text-sm text-khajur-cream placeholder:text-khajur-cream/30 pl-3 pr-8 py-2 rounded-sm focus:outline-none transition-colors"
-            />
+    useEffect(() => {
+        if (expanded && inputRef.current) {
+            const timer = setTimeout(() => inputRef.current?.focus(), 140);
+            return () => clearTimeout(timer);
+        }
+    }, [expanded]);
 
-            <button
-                type="submit"
-                aria-label="Search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-khajur-cream/40 hover:text-white transition-colors"
+    useEffect(() => {
+        if (!expanded) return;
+        const handleClickOutside = (event) => {
+            if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+                setExpanded(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [expanded]);
+
+    const handleFormSubmit = (e) => {
+        e.preventDefault();
+        if (!expanded) {
+            setExpanded(true);
+            return;
+        }
+        if (value.trim()) {
+            onSubmit(e);
+            setExpanded(false);
+        } else {
+            inputRef.current?.focus();
+        }
+    };
+
+    const handleCollapse = () => {
+        onChange({ target: { value: '' } });
+        setExpanded(false);
+    };
+
+    return (
+        <form
+            ref={wrapperRef}
+            onSubmit={handleFormSubmit}
+            className="hidden md:flex items-center"
+            data-testid="navbar-expandable-search"
+        >
+            <div
+                className={`
+                    relative flex items-center rounded-full border overflow-hidden
+                    transition-all duration-300 ease-out
+                    ${expanded
+                        ? 'w-56 lg:w-64 bg-white/10 border-khajur-gold px-3 shadow-sm'
+                        : 'w-9 h-9 bg-transparent border-white/15 hover:border-khajur-gold justify-center'
+                    }
+                `}
             >
-                <Search className="w-4 h-4" />
-            </button>
-        </div>
-    </form>
-);
+                <button
+                    type="button"
+                    onClick={() => (expanded ? handleFormSubmit({ preventDefault: () => {} }) : setExpanded(true))}
+                    aria-label={expanded ? 'Submit search' : 'Open search'}
+                    aria-expanded={expanded}
+                    className="flex items-center justify-center text-khajur-cream/80 hover:text-khajur-gold transition-colors flex-shrink-0 w-5 h-9"
+                >
+                    <Search className="w-4 h-4" />
+                </button>
+
+                <label htmlFor="navbar-search-input" className="sr-only">
+                    Search products
+                </label>
+
+                <input
+                    ref={inputRef}
+                    id="navbar-search-input"
+                    type="text"
+                    placeholder="Search products…"
+                    value={value}
+                    onChange={onChange}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape') handleCollapse();
+                    }}
+                    tabIndex={expanded ? 0 : -1}
+                    className={`
+                        bg-transparent text-sm text-khajur-cream placeholder:text-khajur-cream/40
+                        focus:outline-none transition-all duration-300
+                        ${expanded ? 'flex-1 min-w-0 opacity-100 pl-2 pr-1 py-1.5' : 'w-0 opacity-0 pointer-events-none'}
+                    `}
+                    data-testid="navbar-search-input"
+                />
+
+                {expanded && value && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onChange({ target: { value: '' } });
+                            inputRef.current?.focus();
+                        }}
+                        aria-label="Clear search"
+                        className="p-0.5 text-khajur-cream/50 hover:text-white transition-colors flex-shrink-0"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                )}
+
+                {expanded && (
+                    <button
+                        type="button"
+                        onClick={handleCollapse}
+                        aria-label="Close search"
+                        className="ml-1 pl-1.5 border-l border-white/15 text-[10px] font-bold uppercase tracking-wider text-khajur-cream/55 hover:text-khajur-gold transition-colors flex-shrink-0"
+                    >
+                        Esc
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+};
 
 // ─── Cart Button ──────────────────────────────────────────────────────────────
 
@@ -389,8 +478,8 @@ const Navbar = () => {
 
                         {/* Right Actions */}
                         <div className="flex items-center gap-5 flex-shrink-0">
-                            <div className="hidden lg:block">
-                                <SearchForm
+                            <div className="hidden md:flex items-center">
+                                <ExpandableSearchForm
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                     onSubmit={handleSearch}
@@ -447,13 +536,6 @@ const Navbar = () => {
                                 {link.label}
                             </Link>
                         ))}
-
-                        <SearchForm
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onSubmit={handleSearch}
-                            className="pt-2"
-                        />
 
                         <button
                             onClick={() => {
