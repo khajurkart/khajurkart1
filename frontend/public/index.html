@@ -217,7 +217,7 @@
         }
     </script>
 
-    <!-- KhajurKart Micro-Interactions & Reduced-Motion Support -->
+    <!-- KhajurKart Micro-Interactions (5 Selected Effects) & Reduced-Motion Support -->
     <style>
         @keyframes kk-shimmer {
             0% { background-position: -200% 0; }
@@ -235,50 +235,8 @@
         .kk-fade-in {
             animation: kk-fade-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-        @keyframes kk-menu-in {
-            from { opacity: 0; transform: scale(0.94); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        .kk-menu-in {
-            animation: kk-menu-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        @keyframes kk-heart-pop {
-            0% { transform: scale(1); }
-            25% { transform: scale(0.78); }
-            55% { transform: scale(1.28); }
-            78% { transform: scale(0.94); }
-            100% { transform: scale(1); }
-        }
-        .kk-heart-pop {
-            animation: kk-heart-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        @keyframes kk-heart-ring {
-            0% { opacity: 0.7; transform: scale(0.6); }
-            100% { opacity: 0; transform: scale(1.85); }
-        }
-        .kk-heart-ring {
-            animation: kk-heart-ring 0.55s ease-out forwards;
-        }
-        @keyframes kk-toggle-squash {
-            0% { transform: scaleX(1) scaleY(1); }
-            45% { transform: scaleX(1.32) scaleY(0.78); }
-            78% { transform: scaleX(0.92) scaleY(1.08); }
-            100% { transform: scaleX(1) scaleY(1); }
-        }
-        .kk-toggle-squash {
-            animation: kk-toggle-squash 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        @keyframes kk-success-pop {
-            0% { transform: scale(0.6); opacity: 0; }
-            65% { transform: scale(1.15); opacity: 1; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .kk-success-pop {
-            animation: kk-success-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-        }
         @media (prefers-reduced-motion: reduce) {
-            .kk-skeleton, .kk-fade-in, .kk-menu-in,
-            .kk-heart-pop, .kk-heart-ring, .kk-toggle-squash, .kk-success-pop {
+            .kk-skeleton, .kk-fade-in {
                 animation: none !important;
                 transition: none !important;
             }
