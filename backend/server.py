@@ -19,6 +19,7 @@ from reportlab.lib import colors
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
 from fastapi.responses import FileResponse
+from fastapi.responses import Response as FastAPIResponse
 from email.mime.text import MIMEText
 from bson import ObjectId
 import random
@@ -74,6 +75,37 @@ if CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET:
     )
 
 app = FastAPI()
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def public_sitemap():
+    """Build the public sitemap from stable pages and published catalogue products."""
+    from urllib.parse import quote
+    from xml.sax.saxutils import escape
+
+    base = "https://www.khajurkart.com"
+    public_paths = [
+        "", "/products", "/about", "/contact", "/bulk-orders", "/faq",
+        "/delivery-info", "/returns-refunds", "/privacy-policy",
+    ]
+    urls = [f"{base}{path}" for path in public_paths]
+    cursor = db.products.find({}, {"_id": 0, "id": 1, "is_active": 1, "published": 1, "status": 1, "stock": 1, "sizes": 1})
+    async for product in cursor:
+        product_id = str(product.get("id") or "").strip()
+        if not product_id or product.get("is_active") is False or product.get("published") is False:
+            continue
+        if str(product.get("status", "")).lower() in {"draft", "unpublished", "deleted", "inactive"}:
+            continue
+        urls.append(f"{base}/product/{quote(product_id, safe='')}")
+
+    unique_urls = list(dict.fromkeys(urls))
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    xml += "".join(f"  <url><loc>{escape(url)}</loc></url>\n" for url in unique_urls)
+    xml += "</urlset>"
+    return FastAPIResponse(content=xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=300, s-maxage=300"})
+
+
 (ROOT_DIR / "static" / "uploads" / "products").mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(ROOT_DIR / "static")), name="static")
 
