@@ -250,6 +250,7 @@ async def add_security_headers(request: Request, call_next):
         "https://www.google.com "
         "https://analytics.google.com "
         "https://www.google-analytics.com "
+        "https://stats.g.doubleclick.net "
         "https://us.i.posthog.com "
         "https://us-assets.i.posthog.com "
         "wss://us.i.posthog.com; "
