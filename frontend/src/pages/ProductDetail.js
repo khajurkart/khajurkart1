@@ -201,11 +201,11 @@ const buildProductStructuredData = (product, reviews = []) => {
                 return {
                     '@type': 'Product',
                     '@id': `${productUrl}#variant-${variantSlug}`,
-                    name: `${product.name} – ${label}`,
                     sku: `${product.id}-${variantSlug}`,
                     size: label,
                     ...(weight ? { weight } : {}),
                     ...baseCommon,
+                    name: `${product.name} – ${label}`,
                     ...(variantImages.length ? { image: variantImages } : {}),
                     offers: {
                         '@type': 'Offer',
