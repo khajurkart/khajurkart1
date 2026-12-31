@@ -1,18 +1,16 @@
 User-agent: *
 Allow: /
-Allow: /products
-Allow: /about
-Allow: /contact
-Allow: /bulk-orders
-Allow: /faq
-
 Disallow: /admin
+Disallow: /cart
 Disallow: /checkout
 Disallow: /thank-you
 Disallow: /account
-Disallow: /cart
-Disallow: /my-orders
+Disallow: /profile
 Disallow: /addresses
+Disallow: /my-orders
+Disallow: /order/
+Disallow: /track-order
 Disallow: /reset-password
+Disallow: /search
 
 Sitemap: https://www.khajurkart.com/sitemap.xml
