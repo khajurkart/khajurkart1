@@ -5,6 +5,8 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import AdminProtectedRoute from './components/AdminProtectedRoute';
+import SEO, { upsertJsonLd } from './components/SEO';
+import { useLocation } from 'react-router-dom';
 
 // ── Eagerly loaded components (always needed) ──────────────────────────────────
 import Navbar from './components/Navbar';
@@ -86,6 +88,7 @@ function App() {
                             Skip to main content
                         </a>
 
+                        <RouteSEO />
                         <div className="min-h-screen flex flex-col">
                             <Navbar />
 
@@ -189,6 +192,35 @@ function App() {
             </AuthProvider>
         </ErrorBoundary>
     );
+}
+
+function RouteSEO() {
+    const location = useLocation();
+    const path = location.pathname;
+    const privateRoute = /^(\/admin|\/account|\/profile|\/addresses|\/cart|\/checkout|\/my-orders|\/order|\/track-order|\/reset-password|\/thank-you)/.test(path);
+    const pages = {
+        '/': ['KhajurKart | Dates, Dry Fruits & Spices Online', 'Shop dates, dry fruits, nuts, spices, seeds and gifting selections from KhajurKart.'],
+        '/products': ['Dates, Dry Fruits, Nuts & Spices | KhajurKart', 'Browse KhajurKart products including dates, dry fruits, nuts, spices, seeds and gifting selections.'],
+        '/about': ['About KhajurKart | Our Story', 'Learn about KhajurKart, an online store for dates, dry fruits, nuts, spices and gifting selections.'],
+        '/contact': ['Contact KhajurKart', 'Contact KhajurKart for product and order assistance using the details on our contact page.'],
+        '/bulk-orders': ['Bulk Orders & Gifting | KhajurKart', 'Explore bulk ordering and gifting options from KhajurKart. Contact us to discuss your requirements.'],
+        '/faq': ['Frequently Asked Questions | KhajurKart', 'Find answers to common questions about KhajurKart products, orders, delivery and gifting.'],
+        '/delivery-info': ['Delivery Information | KhajurKart', 'Review KhajurKart delivery information and applicable order details.'],
+        '/returns-refunds': ['Returns & Refunds | KhajurKart', 'Review KhajurKart returns and refunds information before placing an order.'],
+        '/privacy-policy': ['Privacy Policy | KhajurKart', 'Read how KhajurKart handles information described in its privacy policy.'],
+    };
+    const [title, description] = pages[path] || ['KhajurKart', 'Shop dates, dry fruits, nuts, spices and gifting selections from KhajurKart.'];
+    const schema = path === '/' ? { '@context': 'https://schema.org', '@graph': [
+        { '@type': 'Organization', '@id': 'https://www.khajurkart.com/#organization', name: 'KhajurKart', url: 'https://www.khajurkart.com/', logo: 'https://www.khajurkart.com/Logo.png', email: 'khajurkart@gmail.com', telephone: '+91-9133105000', sameAs: ['https://www.instagram.com/_khajurkart_', 'https://www.facebook.com/khajurkart'] },
+        { '@type': 'WebSite', '@id': 'https://www.khajurkart.com/#website', name: 'KhajurKart', url: 'https://www.khajurkart.com/', publisher: { '@id': 'https://www.khajurkart.com/#organization' } }
+    ] } : null;
+    const query = new URLSearchParams(location.search);
+    const category = path === '/products' ? query.get('category') : null;
+    const search = path === '/search';
+    const canonicalPath = path === '/products' ? '/products' : path === '/search' ? '/search' : path;
+    const finalTitle = category ? `${category} | Dates & Dry Fruits | KhajurKart` : search ? 'Search Products | KhajurKart' : title;
+    const finalDescription = category ? `Browse ${category.toLowerCase()} in the KhajurKart product catalogue. View current products and their available details.` : search ? 'Search the KhajurKart product catalogue for dates, dry fruits, nuts, spices and gifts.' : description;
+    return <SEO title={finalTitle} description={finalDescription} path={canonicalPath} noindex={privateRoute || search || !pages[path]} schema={schema} />;
 }
 
 export default App;
