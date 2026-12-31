@@ -1,0 +1,21 @@
+# KhajurKart
+
+KhajurKart is an online retailer for dates, dry fruits, nuts, spices and gifting selections. The website's canonical public domain is https://www.khajurkart.com/.
+
+## Public pages
+- Homepage: https://www.khajurkart.com/
+- Product catalogue: https://www.khajurkart.com/products
+- About: https://www.khajurkart.com/about
+- Contact: https://www.khajurkart.com/contact
+- Frequently asked questions: https://www.khajurkart.com/faq
+- Bulk orders and gifting: https://www.khajurkart.com/bulk-orders
+- Sitemap: https://www.khajurkart.com/sitemap.xml
+
+Product prices, weights and availability can change; consult the live product page for current details. This file is informational and does not imply ranking or citation guarantees.
+
+## Confirmed delivery and support information
+- Orders above INR 2,000 qualify for free delivery.
+- Orders below INR 2,000 have a separately calculated Rapido delivery fee.
+- Customer agreement is required before dispatch.
+- Damage issues must be reported within 48 hours.
+- Read the live [delivery information](https://www.khajurkart.com/delivery-info) and [returns and refunds](https://www.khajurkart.com/returns-refunds) pages for the applicable details.

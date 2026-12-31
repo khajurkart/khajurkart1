@@ -220,7 +220,8 @@ function RouteSEO() {
     const canonicalPath = path === '/products' ? '/products' : path === '/search' ? '/search' : path;
     const finalTitle = category ? `${category} | Dates & Dry Fruits | KhajurKart` : search ? 'Search Products | KhajurKart' : title;
     const finalDescription = category ? `Browse ${category.toLowerCase()} in the KhajurKart product catalogue. View current products and their available details.` : search ? 'Search the KhajurKart product catalogue for dates, dry fruits, nuts, spices and gifts.' : description;
-    return <SEO title={finalTitle} description={finalDescription} path={canonicalPath} noindex={privateRoute || search || !pages[path]} schema={schema} />;
+    const productRoute = path.startsWith('/product/');
+    return <SEO title={productRoute ? 'Product details | KhajurKart' : finalTitle} description={productRoute ? 'View product details, available sizes, current pricing and availability from KhajurKart.' : finalDescription} path={canonicalPath} noindex={privateRoute || search || (!pages[path] && !productRoute)} schema={schema} />;
 }
 
 export default App;
