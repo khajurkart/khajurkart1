@@ -1,6 +1,6 @@
 {
-  "proxy": {
-    "entrypoint": "proxy.js",
+  "Proxy": {
+    "entrypoint": "Proxy.js",
     "matcher": "/product/:path*"
   },
   "rewrites": [
