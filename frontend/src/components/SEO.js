@@ -26,6 +26,8 @@ export default function SEO({ title = BASE_TITLE, description, path = '/', noind
     document.title = title;
     setMeta('name', 'description', description || 'Shop dates, dry fruits, nuts, spices and gift hampers from KhajurKart online.');
     setMeta('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
+    setMeta('name', 'googlebot', noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large');
+    setMeta('property', 'og:locale', 'en_IN');
     setMeta('property', 'og:type', 'website');
     setMeta('property', 'og:site_name', 'KhajurKart');
     setMeta('property', 'og:title', title);
