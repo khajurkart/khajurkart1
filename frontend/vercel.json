@@ -1,4 +1,7 @@
 {
+  "rewrites": [
+    { "source": "/sitemap.xml", "destination": "https://khajurkart1.onrender.com/sitemap.xml" }
+  ],
   "headers": [
     {
       "source": "/sitemap.xml",
