@@ -83,6 +83,19 @@ const slugifyVariant = (label) =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'default';
 
+const parseWeightQuantity = (label) => {
+    const match = String(label || '').trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|gram|grams)$/i);
+    if (!match) return null;
+    const value = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    if (!Number.isFinite(value) || value <= 0) return null;
+    return {
+        '@type': 'QuantitativeValue',
+        value,
+        unitCode: unit === 'kg' ? 'KGM' : 'GRM',
+    };
+};
+
 const collectProductSchemaImages = (product) => {
     const urls = [];
     const seen = new Set();
@@ -170,9 +183,7 @@ const buildProductStructuredData = (product, reviews = []) => {
     // Multi-variant products use Schema.org ProductGroup + hasVariant.
     if (sizes.length > 1) {
         const isWeight = !product.variation_type || product.variation_type === 'weight';
-        const variesBy = isWeight
-            ? 'https://schema.org/weight'
-            : 'https://schema.org/size';
+        const variesBy = 'https://schema.org/size';
 
         const hasVariant = sizes
             .filter((s) => s && (s.weight || s.label))
@@ -181,14 +192,21 @@ const buildProductStructuredData = (product, reviews = []) => {
                 const variantSlug = slugifyVariant(label);
                 const variantStock = s.stock !== undefined && s.stock !== null ? s.stock : product.stock;
                 const priceNum = Number(s.price ?? product.price ?? 0);
+                const variantImages = collectProductSchemaImages({
+                    image: s.image,
+                    images: s.images,
+                });
+                const weight = isWeight ? parseWeightQuantity(label) : null;
 
                 return {
                     '@type': 'Product',
                     '@id': `${productUrl}#variant-${variantSlug}`,
-                    name: `${product.name} - ${label}`,
+                    name: `${product.name} – ${label}`,
                     sku: `${product.id}-${variantSlug}`,
-                    ...(isWeight ? { weight: label } : { size: label }),
+                    size: label,
+                    ...(weight ? { weight } : {}),
                     ...baseCommon,
+                    ...(variantImages.length ? { image: variantImages } : {}),
                     offers: {
                         '@type': 'Offer',
                         url: productUrl,
