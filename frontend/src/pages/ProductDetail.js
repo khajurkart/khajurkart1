@@ -19,6 +19,7 @@ import { useCart } from '../context/CartContext';
 import { toast } from 'sonner';
 import RelatedProducts from '../components/RelatedProducts';
 import Breadcrumb from '../components/Breadcrumb';
+import SEO from '../components/SEO';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -1338,9 +1339,13 @@ const ProductDetail = () => {
         );
     }
 
+    const productDescription = stripHtmlForSchema(product.description) || `Shop ${product.name} from KhajurKart.`;
+
     // ── Main Render ────────────────────────────────────────────────────────────
 
     return (
+        <>
+        <SEO title={`${product.name} | KhajurKart`} description={productDescription.slice(0, 160)} path={`/product/${encodeURIComponent(product.id)}`} image={getImageUrl(product.image)} />
         <div className="min-h-screen py-20 bg-white" data-testid="product-detail-page">
             <div className="max-w-7xl mx-auto px-6 md:px-12">
 
@@ -1531,6 +1536,7 @@ const ProductDetail = () => {
                 <div className="h-16" />
             </div>
         </div>
+        </>
     );
 };
 
