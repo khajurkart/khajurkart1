@@ -42,6 +42,7 @@ function productNotFound(request) {
 
 export default async function proxy(request) {
   const url = new URL(request.url);
+  console.log('[product-proxy] request', url.pathname);
   const match = url.pathname.match(/^\/product\/([^/]+)\/?$/);
   if (!match) return next();
 
@@ -61,6 +62,7 @@ export default async function proxy(request) {
       redirect: 'manual',
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
     });
+    console.log('[product-proxy] backend status', url.pathname, response.status);
 
     if (response.status === 404) return productNotFound(request);
   } catch {
