@@ -1,4 +1,8 @@
 {
+  "proxy": {
+    "entrypoint": "proxy.js",
+    "matcher": "/product/:id"
+  },
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "https://khajurkart1.onrender.com/sitemap.xml" }
   ],
