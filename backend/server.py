@@ -89,12 +89,12 @@ async def public_sitemap():
         "/delivery-info", "/returns-refunds", "/privacy-policy",
     ]
     urls = [f"{base}{path}" for path in public_paths]
-    cursor = db.products.find({}, {"_id": 0, "id": 1, "is_active": 1, "published": 1, "status": 1, "stock": 1, "sizes": 1})
+    # Match /api/products: the application has no publication flag in Product;
+    # every valid record returned by that public endpoint is publicly addressable.
+    cursor = db.products.find({}, {"_id": 0, "id": 1})
     async for product in cursor:
         product_id = str(product.get("id") or "").strip()
-        if not product_id or product.get("is_active") is False or product.get("published") is False:
-            continue
-        if str(product.get("status", "")).lower() in {"draft", "unpublished", "deleted", "inactive"}:
+        if not product_id:
             continue
         urls.append(f"{base}/product/{quote(product_id, safe='')}")
 
