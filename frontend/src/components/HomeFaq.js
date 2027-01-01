@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { upsertJsonLd } from './SEO';
 
+
 export const HOME_FAQS = [
     {
         question: 'What is KhajurKart?',
