@@ -26,20 +26,20 @@ const API = `${BACKEND_URL}/api`;
 const HERO_SLIDES = [
     {
         url: 'https://static.prod-images.emergentagent.com/jobs/1488ece7-7b71-4c89-a940-ced66486fd5e/images/9ef22138b1ac284627d8ada276fc5bfcc8c70f752587e055521011939341415b.png',
-        title: 'Premium Dates Collection',
-        subtitle: 'Discover the finest dates sourced from around the world',
+        title: 'Dates and Date Products',
+        subtitle: 'Explore dates and gifting products listed in the KhajurKart catalogue',
         category: 'dates',
     },
     {
         url: 'https://static.prod-images.emergentagent.com/jobs/1488ece7-7b71-4c89-a940-ced66486fd5e/images/d0209b13fd7a6d1c6476d2f8679946333984b9966f56d36444d5f94197d0170f.png',
-        title: 'Luxury Nuts Selection',
-        subtitle: 'Handpicked nuts for your health and daily delight',
+        title: 'Nuts and Dry Fruits',
+        subtitle: 'Browse nuts and dry fruits available in the catalogue',
         category: 'nuts',
     },
     {
         url: 'https://images.pexels.com/photos/33654800/pexels-photo-33654800.jpeg',
-        title: 'Exotic Spices',
-        subtitle: 'Authentic spices for truly authentic flavours',
+        title: 'Spices',
+        subtitle: 'Explore spices listed in the KhajurKart online catalogue',
         category: 'spices',
     },
 ];
@@ -47,23 +47,23 @@ const HERO_SLIDES = [
 const STATUS_FEATURES = [
     {
         icon: Award,
-        title: 'Premium Quality',
-        description: 'Only the finest selection makes it to your table',
+        title: 'Catalogue Categories',
+        description: 'Explore dates, dry fruits, nuts, spices, and gifting products in the current catalogue',
     },
     {
         icon: Truck,
-        title: 'Fast Delivery',
-        description: 'Quick and secure shipping across India',
+        title: 'Delivery Information',
+        description: 'Delivery availability and timing depend on destination and courier',
     },
     {
         icon: Shield,
-        title: 'Trusted Products',
-        description: '100% authentic quality guarantee',
+        title: 'Product Details',
+        description: 'Review each listing for current product details, sizes, price, and availability',
     },
     {
         icon: CreditCard,
         title: 'Secure Payment',
-        description: 'Multiple safe transaction methods',
+        description: 'Review the payment options shown for your order at checkout',
     },
 ];
 
@@ -602,7 +602,7 @@ const Home = () => {
                     <SectionHeader
                         eyebrow="Browse by Category"
                         title="Explore Our Collections"
-                        subtitle="Discover our premium selection of dates, nuts, dry fruits, spices, natural spice powders, seeds and stuffed dates"
+                        subtitle="Browse dates, dry fruits, nuts, spices, seeds, stuffed dates, and listed gifting products in the KhajurKart catalogue."
                     />
 
                     {categories.length === 0 && !loading ? (
@@ -654,7 +654,7 @@ const Home = () => {
                     <SectionHeader
                         eyebrow="Handpicked For You"
                         title="Featured Products"
-                        subtitle="Our most loved premium selection — curated for discerning customers"
+                        subtitle="Explore featured products from the KhajurKart catalogue. Review each listing for current details."
                     />
 
                     <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
@@ -728,11 +728,10 @@ const Home = () => {
                             <p className="text-khajur-cream/65 text-base leading-relaxed mb-6">
                                 Special pricing for offices, hotels,
                                 restaurants and event planners.
-                                Minimum order ₹5,000. Free delivery
-                                within Hyderabad.
+                                Bulk order enquiries welcome. Orders above INR 2,000 qualify for free delivery; below that, a manually checked Rapido fee requires customer agreement before dispatch.
                             </p>
 
-                            {/* Special Community Discount Notice */}
+                            {/* Bulk Order Information Notice */}
                             <div
                                 className="
                                     relative
@@ -770,7 +769,7 @@ const Home = () => {
                                             tracking-[0.18em]
                                             mb-2
                                         ">
-                                            Special Community Discount
+                                            Bulk Order Information
                                         </p>
 
                                         <p className="
@@ -781,8 +780,7 @@ const Home = () => {
                                             font-medium
                                             mb-2
                                         ">
-                                            Special discounts for Hospitals,
-                                            Orphanages & Old Age Homes
+                                            Bulk order enquiries
                                         </p>
 
                                         <p className="
@@ -790,12 +788,7 @@ const Home = () => {
                                             text-khajur-cream/75
                                             leading-relaxed
                                         ">
-                                            KhajurKart proudly offers special
-                                            discounted pricing for hospitals,
-                                            orphanages and old age homes.
-                                            Contact us for dedicated pricing,
-                                            bulk support and personalized
-                                            assistance.
+                                            Contact KhajurKart to discuss product selection and order details for a bulk enquiry.
                                         </p>
                                     </div>
                                 </div>
@@ -840,8 +833,8 @@ const Home = () => {
                 <div className="max-w-7xl mx-auto px-6 md:px-12">
                     <SectionHeader
                         eyebrow="Why Choose Us"
-                        title="The KhajurKart Promise"
-                        subtitle="We are committed to quality, authenticity, and your satisfaction"
+                        title="Product and Order Information"
+                        subtitle="KhajurKart is an online retailer of dates, dry fruits, nuts, spices, and gifting products."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -867,7 +860,7 @@ const Home = () => {
                     <SectionHeader
                         eyebrow="Customer Stories"
                         title="What Our Customers Say"
-                        subtitle="Trusted by thousands of happy customers across India"
+                        subtitle="Contact KhajurKart support for order or product questions"
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -890,13 +883,11 @@ const Home = () => {
                     </p>
 
                     <h2 className="font-serif text-3xl md:text-4xl font-medium text-khajur-primary mb-5">
-                        Taste the Difference of Premium Quality
+                        Explore KhajurKart Products
                     </h2>
 
                     <p className="text-khajur-dark/60 text-base leading-relaxed mb-8 max-w-xl mx-auto">
-                        From gift-worthy dates to everyday nuts and
-                        spices — find everything you need in one
-                        trusted store.
+                        Browse the KhajurKart online catalogue of dates, dry fruits, nuts, spices, and gifting products. Review each product page for current item details.
                     </p>
 
                     <Link
