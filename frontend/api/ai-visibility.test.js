@@ -29,6 +29,7 @@ test('public business copy no longer contains known conflicting delivery and ret
   assert.doesNotMatch(sources, /accepted within 7 days of delivery/i);
   assert.doesNotMatch(sources, /free delivery in Hyderabad/i);
   assert.doesNotMatch(sources, /special discounted pricing for hospitals/i);
+  assert.doesNotMatch(sources, /special pricing for offices/i);
   assert.doesNotMatch(sources, /within\s*24 hours/i);
   assert.doesNotMatch(sources, /up to 20% discount/i);
   assert.doesNotMatch(sources, /flat shipping fee of/i);
@@ -45,4 +46,3 @@ test('initial Organization and WebSite data uses the canonical KhajurKart entity
   const graph = JSON.parse(scripts[0][1])['@graph'];
   assert.ok(graph.some((item) => item['@type'] === 'Organization' && item.name === 'KhajurKart' && item.url === 'https://www.khajurkart.com/'));
   assert.ok(graph.some((item) => item['@type'] === 'WebSite' && item.url === 'https://www.khajurkart.com/'));
-});
