@@ -602,8 +602,9 @@ const Products = () => {
                     </div>
 
                     <p className="text-sm text-khajur-dark/50 mt-3 max-w-xl leading-relaxed">
-                        Explore our premium collection of dates, nuts, dry fruits, and spices —
-                        sourced from the finest origins around the world.
+                        {selected
+                            ? `Browse ${categories.find((category) => category.slug === selected)?.name || 'selected'} products in the KhajurKart catalogue. Review each listing for its current sizes, price, description, and availability.`
+                            : 'Explore KhajurKart’s online catalogue of dates, dry fruits, nuts, spices, gift hampers, and Nikah pouches. Select a category to narrow the products shown.'}
                     </p>
                 </div>
 
