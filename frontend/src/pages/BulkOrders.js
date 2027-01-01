@@ -28,13 +28,6 @@ const BUSINESS_TYPES = [
     { value: 'other', label: 'Other', icon: '💼' },
 ];
 
-const DISCOUNT_TIERS = [
-    { threshold: '₹5,000+', discount: '5%' },
-    { threshold: '₹15,000+', discount: '10%' },
-    { threshold: '₹25,000+', discount: '15%' },
-    { threshold: '₹50,000+', discount: '20%' },
-];
-
 const WHO_WE_SERVE = [
     { icon: '🏥', label: 'Hospitals' },
     { icon: '🫶', label: 'Orphanages' },
@@ -55,12 +48,8 @@ const WHO_WE_SERVE = [
 ];
 
 const BULK_BENEFITS = [
-    'Minimum order ₹5,000',
-    'Free delivery in Hyderabad',
-    'Up to 20% discount',
-    'Custom packaging available',
-    'COD & online payment accepted',
-    'Dedicated account manager',
+    'Delivery details confirmed per order',
+    'Contact KhajurKart for bulk-order information',
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -574,7 +563,7 @@ const BulkOrders = () => {
             );
 
             toast.success(
-                'Bulk order enquiry sent successfully! We will contact you within 24 hours.'
+                'Bulk order enquiry sent successfully! KhajurKart will follow up using the contact details provided.'
             );
 
             setFormData({
@@ -630,57 +619,13 @@ const BulkOrders = () => {
                     </h1>
 
                     <p className="text-khajur-cream/70 text-lg max-w-2xl mx-auto leading-relaxed">
-                        Special pricing for offices, hotels,
-                        restaurants, event planners and retailers
-                        across Hyderabad.
+                        Contact KhajurKart to discuss product selection and order details for a bulk enquiry.
                     </p>
 
                 </div>
 
             </section>
 
-            {/* ═════════════ DISCOUNT TIERS ═════════════ */}
-
-            <section className="py-16 bg-white">
-
-                <div className="max-w-7xl mx-auto px-6 md:px-12">
-
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
-
-                        {DISCOUNT_TIERS.map(
-                            (tier, index) => (
-                                <div
-                                    key={index}
-                                    className="
-                                        bg-khajur-cream
-                                        p-6
-                                        border
-                                        border-khajur-border
-                                        hover:border-khajur-gold
-                                        transition-all
-                                        duration-300
-                                        text-center
-                                    "
-                                >
-
-                                    <p className="font-serif text-4xl font-bold text-khajur-gold mb-2">
-                                        {tier.discount}
-                                    </p>
-
-                                    <p className="text-sm text-khajur-dark/60 font-medium">
-                                        Off on{' '}
-                                        {tier.threshold}
-                                    </p>
-
-                                </div>
-                            )
-                        )}
-
-                    </div>
-
-                </div>
-
-            </section>
 
             {/* ═════════════ WHO WE SERVE ═════════════ */}
 
@@ -700,7 +645,7 @@ const BulkOrders = () => {
 
                     </div>
 
-                    {/* SPECIAL DISCOUNT NOTICE */}
+                    {/* BULK ORDER INFORMATION */}
 
                     <div
                         className="
@@ -727,7 +672,7 @@ const BulkOrders = () => {
                             tracking-[0.2em]
                             mb-3
                         ">
-                            ❤️ Special Community Discount
+                            ❤️ Bulk Order Enquiries
                         </p>
 
                         <h3 className="
@@ -737,8 +682,7 @@ const BulkOrders = () => {
                             font-medium
                             mb-3
                         ">
-                            Special discounts for Hospitals,
-                            Orphanages & Old Age Homes
+                            Bulk order enquiries welcome
                         </h3>
 
                         <p className="
@@ -748,12 +692,7 @@ const BulkOrders = () => {
                             mx-auto
                             leading-relaxed
                         ">
-                            KhajurKart is pleased to provide
-                            special discounted pricing for
-                            hospitals, orphanages and old age
-                            homes. Contact our team for
-                            customized bulk pricing and
-                            dedicated assistance.
+                            Contact KhajurKart to discuss product selection, pricing and delivery details. Any bulk-order terms are confirmed for each enquiry.
                         </p>
 
                     </div>
@@ -835,9 +774,7 @@ const BulkOrders = () => {
                                 </h2>
 
                                 <p className="text-sm text-khajur-dark/60 mt-2">
-                                    Fill in the details below and
-                                    we'll get back to you within
-                                    24 hours.
+                                    Submit the enquiry details and KhajurKart will follow up using the contact information provided.
                                 </p>
 
                             </div>
@@ -1151,11 +1088,11 @@ const BulkOrders = () => {
                                 <div className="bg-khajur-cream border border-khajur-border p-6">
 
                                     <p className="text-sm text-khajur-dark/60 mb-2 uppercase tracking-wide">
-                                        Response Time
+                                        Enquiry follow-up
                                     </p>
 
                                     <p className="font-serif text-xl font-medium text-khajur-primary">
-                                        Within 24 hours ⚡
+                                        Follow-up details provided after enquiry
                                     </p>
 
                                 </div>
