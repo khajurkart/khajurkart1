@@ -20,7 +20,7 @@ export function upsertJsonLd(id, data) {
   script.textContent = JSON.stringify(data);
 }
 
-export default function SEO({ title = BASE_TITLE, description, path = '/', noindex = false, image, schema }) {
+export default function SEO({ title = BASE_TITLE, description, path = '/', noindex = false, image, schema, preserveSchema = false }) {
   useEffect(() => {
     const canonical = `${SITE}${path === '/' ? '/' : path.replace(/\/$/, '')}`;
     document.title = title;
@@ -43,8 +43,8 @@ export default function SEO({ title = BASE_TITLE, description, path = '/', noind
     if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
     link.href = canonical;
     if (schema) upsertJsonLd('khajurkart-route-jsonld', schema);
-    else upsertJsonLd('khajurkart-route-jsonld', null);
+    else if (!preserveSchema) upsertJsonLd('khajurkart-route-jsonld', null);
     return () => { document.title = BASE_TITLE; };
-  }, [title, description, path, noindex, image, schema]);
+  }, [title, description, path, noindex, image, schema, preserveSchema]);
   return null;
 }
