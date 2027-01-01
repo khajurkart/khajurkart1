@@ -14,6 +14,7 @@ import Footer from './components/Footer';
 import FloatingButtons from './components/FloatingButtons';
 import ScrollToTop from "./components/ScrollToTop";
 
+
 // ── Lazy loaded pages ──────────────────────────────────────────────────────────
 // Main Pages
 const Home = lazy(() => import('./pages/Home'));
