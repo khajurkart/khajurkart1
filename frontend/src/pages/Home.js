@@ -14,12 +14,19 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 import ProductCard from '../components/ProductCard';
+import HomeFaq from '../components/HomeFaq';
 
 import 'slick-carousel/slick/slick.css';
 import 'slick-carousel/slick/slick-theme.css';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+const categoryImageUrl = (url) => {
+    if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url;
+    if (url.includes('/image/upload/f_auto') || url.includes('/image/upload/q_auto')) return url;
+    return url.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_600,c_fill/');
+};
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -261,6 +268,8 @@ const HeroSlide = ({ slide, index }) => (
             src={slide.url}
             alt={slide.title}
             loading={index === 0 ? 'eager' : 'lazy'}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
+            decoding="async"
             className="w-full h-full object-cover"
             width="1920"
             height="720"
@@ -275,9 +284,9 @@ const HeroSlide = ({ slide, index }) => (
                         KhajurKart — Premium Selection
                     </p>
 
-                    <h1 className="font-serif text-5xl md:text-7xl font-medium text-khajur-cream mb-5 leading-tight">
+                    <h2 className="font-serif text-5xl md:text-7xl font-medium text-khajur-cream mb-5 leading-tight">
                         {slide.title}
-                    </h1>
+                    </h2>
 
                     <p className="text-lg text-khajur-cream/75 mb-8 leading-relaxed max-w-md">
                         {slide.subtitle}
@@ -327,9 +336,12 @@ const CategoryCard = ({ category }) => (
             style={{ borderRadius: '16px' }}
         >
             <img
-                src={category.image}
+                src={categoryImageUrl(category.image)}
                 alt={category.name}
                 loading="lazy"
+                decoding="async"
+                width="600"
+                height="600"
                 style={{ borderRadius: '16px' }}
                 className="
                     w-full
@@ -570,6 +582,7 @@ const Home = () => {
             className="min-h-screen bg-white"
             data-testid="home-page"
         >
+            <h1 className="sr-only">KhajurKart online catalogue: dates, dry fruits, nuts, spices, and other listed products</h1>
             {/* Welcome Coupon Banner */}
             <WelcomeCouponBanner
                 welcomeCoupon={welcomeCoupon}
@@ -705,6 +718,10 @@ const Home = () => {
 
             <Divider />
 
+            <HomeFaq />
+
+            <Divider />
+
             {/* Bulk Orders Banner */}
             <section className="py-16 bg-khajur-primary">
                 <div className="max-w-7xl mx-auto px-6 md:px-12">
@@ -726,9 +743,7 @@ const Home = () => {
                             </h2>
 
                             <p className="text-khajur-cream/65 text-base leading-relaxed mb-6">
-                                Special pricing for offices, hotels,
-                                restaurants and event planners.
-                                Bulk order enquiries welcome. Orders above INR 2,000 qualify for free delivery; below that, a manually checked Rapido fee requires customer agreement before dispatch.
+                                Bulk order enquiries are welcome from offices, hotels, restaurants, and event planners. Contact KhajurKart to discuss products and order details. Orders above INR 2,000 qualify for free delivery; below that, a manually checked Rapido fee requires customer agreement before dispatch.
                             </p>
 
                             {/* Bulk Order Information Notice */}
