@@ -31,9 +31,9 @@ const STATUS_STYLES = {
 };
 
 const POLICY_POINTS = [
-    'Returns & exchanges accepted within 7 days of delivery.',
+    'Report damaged-item issues within 48 hours of delivery.',
     'Products must be unused and in original packaging.',
-    'Refunds processed within 5–7 business days after approval.',
+    'Contact KhajurKart support for case-specific return, exchange, refund or replacement instructions.',
 ];
 
 // ─── Sub-Components ────────────────────────────────────────────────────────────

@@ -8,49 +8,59 @@ const FAQS = [
         category: 'Product Quality',
         question: 'Are your dates premium quality?',
         answer:
-            'Absolutely. Every batch of dates is carefully sourced and quality-checked for freshness, texture, and taste. We work directly with trusted suppliers to ensure only the finest products reach your doorstep.',
+            'KhajurKart lists dates and other catalogue products online. Check each product page for the currently listed variety, size, price, images and availability.',
     },
     {
         category: 'Shipping',
         question: 'Do you offer free shipping?',
         answer:
-            'Yes, we offer free shipping on orders above a certain cart value. Free delivery is automatically applied at checkout when your order qualifies.',
+            'Orders above INR 2,000 qualify for free delivery. For orders below INR 2,000, the Rapido delivery fee is checked manually and shared with you. We need your agreement to that fee before dispatch.',
     },
     {
         category: 'Gifting',
         question: 'Do you provide gift packaging?',
         answer:
-            'Yes! We offer premium gift packaging perfect for festivals, weddings, and corporate gifting. You can request gift packaging during checkout or contact us for bulk gifting orders.',
+            'The catalogue includes gifting products such as gift hampers and Nikah pouches. Check the relevant product page and contact KhajurKart about item-specific packaging or bulk-order questions.',
     },
     {
         category: 'Delivery',
         question: 'How many days does delivery take?',
         answer:
-            'Standard delivery takes 3–7 business days depending on your location. Once your order is shipped, you will receive a tracking ID to monitor your delivery in real time.',
+            'Delivery timing depends on the destination and courier. Check the available details at checkout or contact support; no fixed delivery window is promised here.',
     },
     {
         category: 'Payment',
         question: 'Is Cash on Delivery available?',
         answer:
-            'Yes, Cash on Delivery (COD) is available for most locations across India. You can select COD at checkout. Online payment via UPI, cards, and net banking is also supported.',
+            'Payment methods available for an order are shown during checkout. Please review the options displayed for your order before confirming it.',
     },
     {
         category: 'Packaging',
         question: 'Are your dry fruits vacuum packed?',
         answer:
-            'Yes, all our dry fruits and spices are packed using food-grade vacuum or airtight packaging to preserve freshness, flavour, and shelf life for as long as possible.',
+            'Packaging can vary by product. Check the product listing or contact KhajurKart if you need packaging details for a specific item.',
     },
     {
         category: 'Returns',
         question: 'What is your return & exchange policy?',
         answer:
-            'We accept return and exchange requests within 7 days of delivery, provided the product is unused and in its original packaging. Visit the Returns & Exchange page or contact our support team to initiate a request.',
+            'Return eligibility depends on the issue and order. Report damaged-item issues within 48 hours of delivery and contact support for review and next steps. See the Returns & Refunds page for current information.',
     },
     {
         category: 'Orders',
         question: 'Can I modify or cancel my order after placing it?',
         answer:
-            'Orders can be cancelled or modified only while they are in "Pending" or "Confirmed" status. Once the order is shipped, changes cannot be made. Please reach out to us immediately if you need assistance.',
+            'Contact KhajurKart support as soon as possible with your order details. The available options depend on the order status; support can confirm what can be changed before dispatch.',
+    },
+    {
+        category: 'Delivery',
+        question: 'How is delivery charged for orders below INR 2,000?',
+        answer: 'The Rapido delivery fee is checked manually and shared with you. Customer agreement is required before the order is dispatched.',
+    },
+    {
+        category: 'Delivery Issues',
+        question: 'When should I report a damaged item?',
+        answer: 'Contact KhajurKart about a damaged item within 48 hours of delivery. Include your order details and photos so support can review the issue and explain the next steps.',
     },
 ];
 

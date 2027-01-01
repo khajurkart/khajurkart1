@@ -1,99 +1,45 @@
 import React, { useEffect } from 'react'; // ← add useEffect here
-import { Truck, Clock, MapPin, PackageCheck, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Truck, Clock, MapPin, PackageCheck, AlertCircle } from 'lucide-react';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const DELIVERY_SECTIONS = [
     {
         icon: Truck,
-        title: 'Shipping Methods',
+        title: 'Delivery Information',
         content: [
-            {
-                heading: 'Standard Delivery',
-                text: 'Orders are delivered within 5–7 business days across India. Standard shipping is available for all pin codes we service.',
-            },
-            {
-                heading: 'Express Delivery',
-                text: 'Need it faster? Express delivery ensures your order arrives within 2–3 business days. Available for select cities and pin codes.',
-            },
-            {
-                heading: 'Same-Day Delivery',
-                text: 'Available in Hyderabad for orders placed before 12:00 PM. Subject to availability and distance from our warehouse.',
-            },
+            { heading: 'Serviceability and timing', text: 'Delivery availability and timing depend on the destination and courier. Contact KhajurKart to confirm details for a specific order; no fixed delivery window is promised here.' },
+            { heading: 'Delivery charges', text: 'Orders above INR 2,000 qualify for free delivery. For orders below INR 2,000, the Rapido fee is checked manually and shared with the customer. Customer agreement is required before dispatch.' },
         ],
     },
     {
         icon: Clock,
-        title: 'Processing Time',
+        title: 'Dispatch',
         content: [
-            {
-                heading: 'Order Processing',
-                text: 'All orders are processed within 1–2 business days after payment confirmation. Orders placed on weekends or public holidays will be processed on the next business day.',
-            },
-            {
-                heading: 'Dispatch Confirmation',
-                text: 'You will receive an email and SMS notification with your tracking details once your order has been dispatched from our facility.',
-            },
+            { heading: 'Agreement before dispatch', text: 'When a Rapido delivery fee applies to an order below INR 2,000, the customer must agree to the separately calculated fee before dispatch.' },
+            { heading: 'Order updates', text: 'For order-specific dispatch or tracking information, use the order details available to you or contact KhajurKart support.' },
         ],
     },
     {
         icon: MapPin,
         title: 'Delivery Locations',
         content: [
-            {
-                heading: 'Pan-India Shipping',
-                text: 'We ship to all major cities and towns across India. Remote or hard-to-reach areas may require additional delivery time.',
-            },
-            {
-                heading: 'International Shipping',
-                text: 'Currently, we do not offer international shipping. We are working to expand our reach globally — stay tuned for updates.',
-            },
+            { heading: 'Check your destination', text: 'Delivery availability depends on the destination. Contact KhajurKart before ordering if you need confirmation for a particular location.' },
         ],
     },
     {
         icon: PackageCheck,
-        title: 'Packaging',
+        title: 'Product Packaging',
         content: [
-            {
-                heading: 'Premium Packaging',
-                text: 'All products are carefully packed in food-grade, airtight packaging to preserve freshness and quality during transit.',
-            },
-            {
-                heading: 'Eco-Friendly Materials',
-                text: 'We use recyclable and eco-friendly packaging materials wherever possible as part of our commitment to sustainability.',
-            },
+            { heading: 'Product-specific details', text: 'Packaging can vary by product. Review the product listing or contact support for details about a specific item.' },
         ],
     },
     {
         icon: AlertCircle,
         title: 'Delivery Issues',
         content: [
-            {
-                heading: 'Failed Delivery Attempts',
-                text: 'If a delivery attempt fails due to an incorrect address or unavailability of the recipient, the courier will make up to 2 more attempts before returning the package.',
-            },
-            {
-                heading: 'Damaged in Transit',
-                text: 'In the rare event that your order arrives damaged, please contact us within 48 hours with photos of the damaged item and we will resolve it promptly.',
-            },
-        ],
-    },
-    {
-        icon: ShieldCheck,
-        title: 'Shipping Charges',
-        content: [
-            {
-                heading: 'Free Shipping',
-                text: 'Enjoy free standard shipping on all orders above ₹999.',
-            },
-            {
-                heading: 'Below Minimum Order',
-                text: 'A flat shipping fee of ₹60 applies to orders below ₹999.',
-            },
-            {
-                heading: 'Express & Same-Day',
-                text: 'Additional charges apply for express and same-day delivery options and will be displayed at checkout.',
-            },
+            { heading: 'Damaged in transit', text: 'Report damage issues within 48 hours of delivery. Include your order details and photos so support can review the issue and explain the next steps.' },
+            { heading: 'Other delivery questions', text: 'Contact KhajurKart support with your order details for help with a delivery issue.' },
         ],
     },
 ];
