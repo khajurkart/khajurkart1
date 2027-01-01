@@ -62,6 +62,8 @@ const About = () => {
                         src="https://images.pexels.com/photos/18740976/pexels-photo-18740976.jpeg"
                         alt="About KhajurKart"
                         loading="lazy"
+                        width="1200"
+                        height="800"
                         className="w-full h-full object-cover opacity-20"
                     />
 
@@ -138,6 +140,10 @@ const About = () => {
                             <img
                                 src="https://images.pexels.com/photos/31496295/pexels-photo-31496295.jpeg"
                                 alt="Premium KhajurKart Products"
+                                loading="lazy"
+                                decoding="async"
+                                width="900"
+                                height="700"
                                 className="w-full h-auto shadow-card"
                             />
 
@@ -344,9 +350,3 @@ const About = () => {
                     </div>
                 </div>
             </section>
-
-        </div>
-    );
-};
-
-export default About;
