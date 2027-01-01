@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+
 const read = (relative) => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
 test('robots explicitly permits OAI-SearchBot and preserves private-path exclusions', () => {
