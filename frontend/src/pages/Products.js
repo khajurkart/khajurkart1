@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import ProductCard from '../components/ProductCard';
+import Breadcrumb from '../components/Breadcrumb';
 import { getCache, setCache } from '../utils/cache';
 import {
     Filter,
@@ -374,13 +375,6 @@ const Products = () => {
     }, [mobileSearchOpen]);
 
     useEffect(() => {
-        document.title = 'Our Products — KhajurKart';
-        return () => {
-            document.title = 'KhajurKart — Premium Dates, Dry Fruits & Spices';
-        };
-    }, []);
-
-    useEffect(() => {
         const category = new URLSearchParams(location.search).get('category') || '';
         setSelected(category);
     }, [location.search]);
@@ -510,6 +504,11 @@ const Products = () => {
             data-testid="products-page"
         >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12">
+                <Breadcrumb items={[
+                    { label: 'Home', to: '/' },
+                    { label: 'Products', to: '/products' },
+                    ...(selected ? [{ label: categories.find((category) => category.slug === selected)?.name || 'Category', to: `/products?category=${encodeURIComponent(selected)}` }] : []),
+                ]} />
 
                 {/* ── Page Header ── */}
                 <div className="border-b border-khajur-gold/20 pb-10 mb-12">
@@ -519,7 +518,7 @@ const Products = () => {
 
                     <div className="flex items-center justify-between gap-3">
                         <h1 className="font-serif text-4xl md:text-5xl font-medium text-khajur-primary leading-tight">
-                            Our Products
+                            {selected ? (categories.find((category) => category.slug === selected)?.name || 'Category') + ' Products' : 'Our Products'}
                         </h1>
 
                         {/* Mobile-only search toggle beside "Our Products" heading */}
@@ -604,7 +603,7 @@ const Products = () => {
                     <p className="text-sm text-khajur-dark/50 mt-3 max-w-xl leading-relaxed">
                         {selected
                             ? `Browse ${categories.find((category) => category.slug === selected)?.name || 'selected'} products in the KhajurKart catalogue. Review each listing for its current sizes, price, description, and availability.`
-                            : 'Explore KhajurKart’s online catalogue of dates, dry fruits, nuts, spices, gift hampers, and Nikah pouches. Select a category to narrow the products shown.'}
+                            : 'Explore KhajurKart’s online catalogue of dates, dry fruits, nuts, spices, seeds, stuffed dates, and other categories. A Gift Hampers & Nikah Pouches category is also listed; check it for current item availability.'}
                     </p>
                 </div>
 
