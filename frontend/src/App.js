@@ -73,7 +73,7 @@ if ('scrollRestoration' in window.history) {
 
 // ── Main App Component ─────────────────────────────────────────────────────────
 
-function App() {
+export default function App() {
     return (
         <ErrorBoundary>
             <AuthProvider>
@@ -224,4 +224,3 @@ function RouteSEO() {
     const productRoute = path.startsWith('/product/');
     return <SEO title={productRoute ? 'Product details | KhajurKart' : finalTitle} description={productRoute ? 'View product details, available sizes, current pricing and availability from KhajurKart.' : finalDescription} path={canonicalPath} noindex={privateRoute || search || (!pages[path] && !productRoute)} schema={schema} preserveSchema={productRoute} />;
 }
-
