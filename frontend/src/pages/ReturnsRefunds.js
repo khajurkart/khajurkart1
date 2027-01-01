@@ -1,115 +1,39 @@
 import React, { useEffect } from 'react'; // ← add useEffect here
-import { RefreshCcw, XCircle, CheckCircle, CreditCard, AlertCircle, PhoneCall } from 'lucide-react';
+import { RefreshCcw, CheckCircle, AlertCircle, PhoneCall } from 'lucide-react';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const RETURN_SECTIONS = [
   {
     icon: CheckCircle,
-    title: 'Eligible Returns',
+    title: 'Report a Product Issue',
     content: [
-      {
-        heading: 'Damaged or Defective Products',
-        text: 'If you receive a product that is damaged, defective, or not as described, you are eligible for a full return or replacement. Please report the issue within 48 hours of delivery.',
-      },
-      {
-        heading: 'Wrong Item Received',
-        text: 'If we shipped the wrong product, we will arrange a free pickup and send the correct item at no additional cost to you.',
-      },
-      {
-        heading: 'Quality Issues',
-        text: 'If the product does not meet our quality standards — such as stale dates or improperly sealed packaging — you may raise a return request.',
-      },
-    ],
-  },
-  {
-    icon: XCircle,
-    title: 'Non-Returnable Items',
-    content: [
-      {
-        heading: 'Opened or Used Products',
-        text: 'For hygiene and food safety reasons, products that have been opened or partially consumed cannot be returned.',
-      },
-      {
-        heading: 'Change of Mind',
-        text: 'We are unable to accept returns due to a change of mind or if you ordered the wrong item by mistake. Please review your cart carefully before placing an order.',
-      },
-      {
-        heading: 'Products Past Return Window',
-        text: 'Return requests raised after 48 hours of delivery will not be accepted unless there are exceptional circumstances.',
-      },
+      { heading: 'Damaged on Delivery', text: 'Report damage issues within 48 hours of delivery. Include your order details and photos so support can review the issue and explain the available next steps.' },
+      { heading: 'Wrong Item or Other Concern', text: 'Contact KhajurKart support with your order details and a description of the issue. Support will review the case and confirm the available resolution.' },
     ],
   },
   {
     icon: RefreshCcw,
-    title: 'Return Process',
+    title: 'How to Contact Support',
     content: [
-      {
-        heading: 'Step 1 — Contact Us',
-        text: 'Email us at khajurkart@gmail.com or call +91 9133805000 within 48 hours of receiving your order. Include your order number and a brief description of the issue.',
-      },
-      {
-        heading: 'Step 2 — Submit Photos',
-        text: 'Send clear photos of the product and its packaging so our team can assess the issue and initiate the return process.',
-      },
-      {
-        heading: 'Step 3 — Pickup Arranged',
-        text: 'Once your return is approved, we will arrange a free pickup from your delivery address within 2–3 business days.',
-      },
-      {
-        heading: 'Step 4 — Refund or Replacement',
-        text: 'Upon receiving and inspecting the returned item, we will process your refund or send a replacement within 5–7 business days.',
-      },
-    ],
-  },
-  {
-    icon: CreditCard,
-    title: 'Refund Policy',
-    content: [
-      {
-        heading: 'Refund Timeline',
-        text: 'Approved refunds are processed within 5–7 business days. Depending on your bank or payment provider, it may take an additional 3–5 days to reflect in your account.',
-      },
-      {
-        heading: 'Refund Method',
-        text: 'Refunds are credited back to the original payment method — UPI, credit/debit card, or net banking. Cash on delivery orders will be refunded via bank transfer.',
-      },
-      {
-        heading: 'Partial Refunds',
-        text: 'In cases where only part of the order is eligible for return, a partial refund will be issued for the affected items only.',
-      },
+      { heading: 'Share Order Details', text: 'Email khajurkart@gmail.com or call +91 91338 05000. Include your order number and a brief description; for damage issues, report within 48 hours of delivery.' },
+      { heading: 'Wait for Review', text: 'Please contact support before sending an item back. The team will review the information and provide case-specific instructions.' },
+      { heading: 'Pickup and Refund Details', text: 'Support confirms pickup arrangements, applicable charges, and any approved refund or replacement for each individual case.' },
     ],
   },
   {
     icon: AlertCircle,
-    title: 'Cancellations',
+    title: 'Order Changes and Cancellations',
     content: [
-      {
-        heading: 'Before Dispatch',
-        text: 'Orders can be cancelled free of charge before they are dispatched. Contact us immediately after placing the order if you wish to cancel.',
-      },
-      {
-        heading: 'After Dispatch',
-        text: 'Once an order has been dispatched, it cannot be cancelled. You may initiate a return once the product is delivered.',
-      },
-      {
-        heading: 'Bulk or Custom Orders',
-        text: 'Bulk or custom orders are non-cancellable once confirmed, as they are specially prepared based on your requirements.',
-      },
+      { heading: 'Contact Support', text: 'If you need to change or cancel an order, contact KhajurKart support promptly with your order details. Available options depend on the order and dispatch status.' },
+      { heading: 'Delivery Fee Agreement', text: 'For orders below INR 2,000, the manually checked Rapido fee must be shared with and agreed to by the customer before dispatch.' },
     ],
   },
   {
     icon: PhoneCall,
     title: 'Need Help?',
     content: [
-      {
-        heading: 'Customer Support',
-        text: 'Our support team is available Monday to Saturday, 9:00 AM – 8:00 PM. We are committed to resolving your concerns as quickly as possible.',
-      },
-      {
-        heading: 'Escalations',
-        text: 'If your issue is not resolved within 7 business days, please escalate by emailing khajurkart@gmail.com with "ESCALATION" in the subject line.',
-      },
+      { heading: 'Customer Support', text: 'For questions about a return, refund or order, contact khajurkart@gmail.com or +91 91338 05000.' },
     ],
   },
 ];
@@ -200,7 +124,7 @@ const ReturnsRefunds = () => {
       <section className="py-20 md:py-28">
         <div className="max-w-7xl mx-auto px-6 md:px-12 flex flex-col gap-12">
 
-          <InfoBanner text="As our products are perishable food items, we follow strict return guidelines to ensure food safety. We urge customers to inspect their orders upon delivery and report any issues within 48 hours." />
+          <InfoBanner text="Please inspect your order on delivery and report damage issues within 48 hours so support can review them." />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {RETURN_SECTIONS.map((section) => (
