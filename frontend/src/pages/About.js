@@ -350,3 +350,9 @@ const About = () => {
                     </div>
                 </div>
             </section>
+
+        </div>
+    );
+};
+
+export default About;
