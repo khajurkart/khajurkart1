@@ -99,3 +99,10 @@ test('React route metadata preserves the one server-rendered product JSON-LD scr
   assert.match(detail, /upsertJsonLdScript\('khajurkart-route-jsonld'/);
   assert.doesNotMatch(detail, /khajurkart-product-jsonld/);
 });
+
+test('App remains an explicit default-exported React entry component', () => {
+  const app = read('src/App.js');
+  const entry = read('src/index.js');
+  assert.match(app, /export default function App\(\)/);
+  assert.match(entry, /import App from ["']@\/App["']/);
+});
