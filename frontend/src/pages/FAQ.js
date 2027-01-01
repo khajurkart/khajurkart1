@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
+import { upsertJsonLd } from '../components/SEO';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -20,7 +21,7 @@ const FAQS = [
         category: 'Gifting',
         question: 'Do you provide gift packaging?',
         answer:
-            'The catalogue includes gifting products such as gift hampers and Nikah pouches. Check the relevant product page and contact KhajurKart about item-specific packaging or bulk-order questions.',
+            'KhajurKart has a Gift Hampers & Nikah Pouches catalogue category. Check it for current listings or contact support to confirm availability. No future launch date is published.',
     },
     {
         category: 'Delivery',
@@ -62,6 +63,16 @@ const FAQS = [
         question: 'When should I report a damaged item?',
         answer: 'Contact KhajurKart about a damaged item within 48 hours of delivery. Include your order details and photos so support can review the issue and explain the next steps.',
     },
+    {
+        category: 'Dates',
+        question: 'Which date varieties are listed?',
+        answer: 'The catalogue has included Ajwa, Medjool, Kimia, Sukkari, Safawi, and Amber date listings. Names and stock can change, so check the Dates category for current item details.',
+    },
+    {
+        category: 'Products',
+        question: 'How can I check a product size and availability?',
+        answer: 'Open the product page to review the description, size or weight options, current price, and availability returned for that item. Product stock can change.',
+    },
 ];
 
 // ─── Sub-Components ────────────────────────────────────────────────────────────
@@ -99,6 +110,7 @@ const FAQItem = ({ faq, index, isOpen, onToggle }) => (
     `}
     >
         {/* Question Row */}
+        <h2 className="m-0">
         <button
             onClick={() => onToggle(index)}
             className="w-full flex items-center justify-between gap-4 px-7 py-5 text-left bg-white"
@@ -119,12 +131,12 @@ const FAQItem = ({ faq, index, isOpen, onToggle }) => (
                     <p className="text-[10px] uppercase tracking-widest text-khajur-gold font-medium mb-0.5">
                         {faq.category}
                     </p>
-                    <p className={`
+                    <span className={`
             text-sm font-semibold leading-snug transition-colors duration-200
             ${isOpen ? 'text-khajur-gold' : 'text-khajur-primary'}
           `}>
                         {faq.question}
-                    </p>
+                    </span>
                 </div>
             </div>
 
@@ -137,6 +149,7 @@ const FAQItem = ({ faq, index, isOpen, onToggle }) => (
         `}
             />
         </button>
+        </h2>
 
         {/* Answer */}
         <div className={`
@@ -207,6 +220,19 @@ const FAQ = () => {
         };
     }, []);
     const [openIndex, setOpenIndex] = useState(null);
+
+    useEffect(() => {
+        upsertJsonLd('khajurkart-faq-jsonld', {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: FAQS.map(({ question, answer }) => ({
+                '@type': 'Question',
+                name: question,
+                acceptedAnswer: { '@type': 'Answer', text: answer },
+            })),
+        });
+        return () => upsertJsonLd('khajurkart-faq-jsonld', null);
+    }, []);
 
     const handleToggle = (index) => {
         setOpenIndex((prev) => (prev === index ? null : index));

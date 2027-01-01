@@ -153,10 +153,7 @@ const buildProductStructuredData = (product, reviews = []) => {
             },
             review: validReviews.slice(0, 10).map((r) => ({
                 '@type': 'Review',
-                author: {
-                    '@type': 'Person',
-                    name: r.user_name || 'Verified Customer',
-                },
+                ...(r.user_name ? { author: { '@type': 'Person', name: r.user_name } } : {}),
                 ...(r.created_at ? { datePublished: new Date(r.created_at).toISOString().split('T')[0] } : {}),
                 ...(r.comment ? { reviewBody: stripHtmlForSchema(r.comment) } : {}),
                 reviewRating: {
@@ -173,10 +170,9 @@ const buildProductStructuredData = (product, reviews = []) => {
         name: product.name,
         ...(description ? { description } : {}),
         ...(images.length ? { image: images } : {}),
-        brand: {
-            '@type': 'Brand',
-            name: 'KhajurKart',
-        },
+        ...(typeof product.brand === 'string' && product.brand.trim()
+            ? { brand: { '@type': 'Brand', name: product.brand.trim() } }
+            : {}),
         ...(product.category ? { category: product.category } : {}),
     };
 
@@ -191,7 +187,8 @@ const buildProductStructuredData = (product, reviews = []) => {
                 const label = String(s.weight || s.label).trim();
                 const variantSlug = slugifyVariant(label);
                 const variantStock = s.stock !== undefined && s.stock !== null ? s.stock : product.stock;
-                const priceNum = Number(s.price ?? product.price ?? 0);
+                const priceNum = Number(s.price);
+                const hasVariantPrice = s.price !== null && s.price !== undefined && Number.isFinite(priceNum) && priceNum > 0;
                 const variantImages = collectProductSchemaImages({
                     image: s.image,
                     images: s.images,
@@ -201,13 +198,13 @@ const buildProductStructuredData = (product, reviews = []) => {
                 return {
                     '@type': 'Product',
                     '@id': `${productUrl}#variant-${variantSlug}`,
-                    sku: `${product.id}-${variantSlug}`,
+                    ...(s.product_id || s.id ? { productID: s.product_id || s.id } : {}),
                     size: label,
                     ...(weight ? { weight } : {}),
                     ...baseCommon,
                     name: `${product.name} – ${label}`,
                     ...(variantImages.length ? { image: variantImages } : {}),
-                    offers: {
+                    ...(hasVariantPrice ? { offers: {
                         '@type': 'Offer',
                         url: productUrl,
                         priceCurrency: 'INR',
@@ -215,7 +212,7 @@ const buildProductStructuredData = (product, reviews = []) => {
                         availability: getSchemaAvailability(variantStock),
                         itemCondition: 'https://schema.org/NewCondition',
                         seller: { '@id': ORG_ID },
-                    },
+                    } } : {}),
                 };
             });
 
@@ -234,7 +231,9 @@ const buildProductStructuredData = (product, reviews = []) => {
 
     // Single-variant or standard product uses Schema.org Product + Offer.
     const singleSize = sizes[0];
-    const priceNum = Number(singleSize?.price ?? product.price ?? 0);
+    const rawPrice = singleSize?.price ?? product.price;
+    const priceNum = Number(rawPrice);
+    const hasPrice = rawPrice !== null && rawPrice !== undefined && Number.isFinite(priceNum) && priceNum > 0;
     const stockVal =
         singleSize?.stock !== undefined && singleSize?.stock !== null
             ? singleSize.stock
@@ -244,10 +243,10 @@ const buildProductStructuredData = (product, reviews = []) => {
         '@context': 'https://schema.org',
         '@type': 'Product',
         '@id': `${productUrl}#product`,
-        sku: product.id,
+        productID: product.id,
         url: productUrl,
         ...baseCommon,
-        offers: {
+        ...(hasPrice ? { offers: {
             '@type': 'Offer',
             url: productUrl,
             priceCurrency: 'INR',
@@ -255,49 +254,8 @@ const buildProductStructuredData = (product, reviews = []) => {
             availability: getSchemaAvailability(stockVal),
             itemCondition: 'https://schema.org/NewCondition',
             seller: { '@id': ORG_ID },
-        },
+        } } : {}),
         ...reviewFields,
-    };
-};
-
-const buildBreadcrumbStructuredData = (product) => {
-    if (!product?.id || !product?.name) return null;
-
-    const items = [
-        {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: `${SITE_URL}/`,
-        },
-        {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Products',
-            item: `${SITE_URL}/products`,
-        },
-    ];
-
-    if (product.category) {
-        items.push({
-            '@type': 'ListItem',
-            position: items.length + 1,
-            name: product.category,
-            item: `${SITE_URL}/products?category=${encodeURIComponent(product.category)}`,
-        });
-    }
-
-    items.push({
-        '@type': 'ListItem',
-        position: items.length + 1,
-        name: product.name,
-        item: `${SITE_URL}/product/${encodeURIComponent(product.id)}`,
-    });
-
-    return {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: items,
     };
 };
 
@@ -948,6 +906,11 @@ const ProductImageGallery = ({ product }) => {
                         key={currentUrl}
                         src={optimizedMainUrl}
                         alt={`${product.name} — view ${safeIndex + 1}`}
+                        width="800"
+                        height="800"
+                        loading="eager"
+                        fetchPriority="high"
+                        decoding="async"
                         onError={() =>
                             setFailedUrls((prev) => ({ ...prev, [currentUrl]: true }))
                         }
@@ -1039,6 +1002,10 @@ const ProductImageGallery = ({ product }) => {
                                 <img
                                     src={optimizeCloudinaryUrl(url, 300)}
                                     alt={`${product.name} thumbnail ${index + 1}`}
+                                    width="96"
+                                    height="96"
+                                    loading="lazy"
+                                    decoding="async"
                                     className="w-full h-full object-cover"
                                     onError={(e) => { e.currentTarget.style.opacity = '0.25'; }}
                                 />
@@ -1299,19 +1266,25 @@ const ProductDetail = () => {
 
     useEffect(() => {
         if (!product) return;
-
-        upsertJsonLdScript(
-            'khajurkart-product-jsonld',
-            buildProductStructuredData(product, reviews)
-        );
-        upsertJsonLdScript(
-            'khajurkart-breadcrumb-jsonld',
-            buildBreadcrumbStructuredData(product)
-        );
+        const productSchema = buildProductStructuredData(product, reviews);
+        const productEntities = productSchema?.['@graph'] || [productSchema];
+        const canonical = `${SITE_URL}/product/${encodeURIComponent(product.id)}`;
+        const breadcrumbItems = [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Products', item: `${SITE_URL}/products` },
+            ...(product.category ? [{ '@type': 'ListItem', position: 3, name: product.category, item: `${SITE_URL}/products?category=${encodeURIComponent(product.category)}` }] : []),
+            { '@type': 'ListItem', position: product.category ? 4 : 3, name: product.name, item: canonical },
+        ];
+        upsertJsonLdScript('khajurkart-route-jsonld', {
+            '@context': 'https://schema.org',
+            '@graph': [
+                ...productEntities,
+                { '@type': 'BreadcrumbList', '@id': `${canonical}#breadcrumb`, itemListElement: breadcrumbItems },
+            ],
+        });
 
         return () => {
-            upsertJsonLdScript('khajurkart-product-jsonld', null);
-            upsertJsonLdScript('khajurkart-breadcrumb-jsonld', null);
+            upsertJsonLdScript('khajurkart-route-jsonld', null);
         };
     }, [product, reviews]);
 
@@ -1363,7 +1336,7 @@ const ProductDetail = () => {
 
     return (
         <>
-        <SEO title={`${product.name} | KhajurKart`} description={productDescription.slice(0, 160)} path={`/product/${encodeURIComponent(product.id)}`} image={getImageUrl(product.image)} />
+        <SEO title={`${product.name} | KhajurKart`} description={productDescription.slice(0, 160)} path={`/product/${encodeURIComponent(product.id)}`} image={getImageUrl(product.image)} preserveSchema />
         <div className="min-h-screen py-20 bg-white" data-testid="product-detail-page">
             <div className="max-w-7xl mx-auto px-6 md:px-12">
 
@@ -1432,14 +1405,15 @@ const ProductDetail = () => {
                         {/* Size Selector */}
                         {product.sizes?.length > 0 && (
                             <div className="mb-7">
-                                <label className="block text-sm font-semibold text-khajur-primary mb-3">
-                                    Select Weight
-                                </label>
+                                <h2 className="block text-sm font-semibold text-khajur-primary mb-3">
+                                    What size options are currently listed?
+                                </h2>
                                 <div className="flex flex-wrap gap-2">
                                     {product.sizes.map((size, i) => (
                                         <button
                                             key={i}
                                             onClick={() => setSelectedSize(size.weight)}
+                                            aria-pressed={selectedSize === size.weight}
                                             className={`
                         px-5 py-2.5 text-sm font-medium border transition-all
                         ${selectedSize === size.weight
@@ -1495,6 +1469,10 @@ const ProductDetail = () => {
                                 Buy Now
                             </button>
                         </div>
+                        <div className="mt-5">
+                            <h2 className="font-serif text-xl font-medium text-khajur-primary mb-2">How can I order {product.name}?</h2>
+                            <p className="text-sm text-khajur-dark/65 leading-relaxed">Choose an available size and quantity, then use Add to Cart or Buy Now to continue checkout.</p>
+                        </div>
                     </div>
                 </div>
 
@@ -1510,14 +1488,17 @@ const ProductDetail = () => {
 
                     {/* Description Tab */}
                     {activeTab === 'description' && (
-                        <div
-                            className="
+                        <section aria-labelledby="product-description-question">
+                            <h2 id="product-description-question" className="font-serif text-xl text-khajur-primary mb-4">What is {product.name}?</h2>
+                            <div
+                                className="
                 prose prose-sm max-w-none text-khajur-dark/80 leading-8
                 [&_h3]:font-serif [&_h3]:text-khajur-primary [&_h3]:text-xl
                 [&_b]:font-semibold [&_strong]:font-semibold
               "
-                            dangerouslySetInnerHTML={{ __html: product.description }}
-                        />
+                                dangerouslySetInnerHTML={{ __html: product.description }}
+                            />
+                        </section>
                     )}
 
                     {/* Reviews Tab */}
