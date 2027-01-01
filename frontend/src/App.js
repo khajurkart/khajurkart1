@@ -211,8 +211,9 @@ function RouteSEO() {
     };
     const [title, description] = pages[path] || ['KhajurKart', 'Shop dates, dry fruits, nuts, spices and gifting selections from KhajurKart.'];
     const schema = path === '/' ? { '@context': 'https://schema.org', '@graph': [
-        { '@type': 'Organization', '@id': 'https://www.khajurkart.com/#organization', name: 'KhajurKart', url: 'https://www.khajurkart.com/', logo: 'https://www.khajurkart.com/Logo.png', email: 'khajurkart@gmail.com', telephone: '+91-9133105000', sameAs: ['https://www.instagram.com/_khajurkart_', 'https://www.facebook.com/khajurkart'] },
-        { '@type': 'WebSite', '@id': 'https://www.khajurkart.com/#website', name: 'KhajurKart', url: 'https://www.khajurkart.com/', publisher: { '@id': 'https://www.khajurkart.com/#organization' } }
+        { '@type': 'Organization', '@id': 'https://www.khajurkart.com/#organization', name: 'KhajurKart', url: 'https://www.khajurkart.com/', logo: 'https://www.khajurkart.com/Logo.png', email: 'khajurkart@gmail.com', telephone: ['+91-9133105000', '+91-9133805000'], sameAs: ['https://www.instagram.com/khajurkart/', 'https://www.facebook.com/profile.php?id=61572011713195'] },
+        { '@type': 'WebSite', '@id': 'https://www.khajurkart.com/#website', name: 'KhajurKart', url: 'https://www.khajurkart.com/', publisher: { '@id': 'https://www.khajurkart.com/#organization' } },
+        { '@type': 'WebPage', '@id': 'https://www.khajurkart.com/#webpage', url: 'https://www.khajurkart.com/', name: 'KhajurKart | Dates, Dry Fruits & Spices Online', isPartOf: { '@id': 'https://www.khajurkart.com/#website' }, about: { '@id': 'https://www.khajurkart.com/#organization' } }
     ] } : null;
     const query = new URLSearchParams(location.search);
     const category = path === '/products' ? query.get('category') : null;
@@ -221,7 +222,6 @@ function RouteSEO() {
     const finalTitle = category ? `${category} | Dates & Dry Fruits | KhajurKart` : search ? 'Search Products | KhajurKart' : title;
     const finalDescription = category ? `Browse ${category.toLowerCase()} in the KhajurKart product catalogue. View current products and their available details.` : search ? 'Search the KhajurKart product catalogue for dates, dry fruits, nuts, spices and gifts.' : description;
     const productRoute = path.startsWith('/product/');
-    return <SEO title={productRoute ? 'Product details | KhajurKart' : finalTitle} description={productRoute ? 'View product details, available sizes, current pricing and availability from KhajurKart.' : finalDescription} path={canonicalPath} noindex={privateRoute || search || (!pages[path] && !productRoute)} schema={schema} />;
+    return <SEO title={productRoute ? 'Product details | KhajurKart' : finalTitle} description={productRoute ? 'View product details, available sizes, current pricing and availability from KhajurKart.' : finalDescription} path={canonicalPath} noindex={privateRoute || search || (!pages[path] && !productRoute)} schema={schema} preserveSchema={productRoute} />;
 }
 
-export default App;
