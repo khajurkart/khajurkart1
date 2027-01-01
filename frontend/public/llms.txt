@@ -1,6 +1,6 @@
 # KhajurKart
 
-KhajurKart is an online retailer for dates, dry fruits, nuts, spices and gifting selections. The website's canonical public domain is https://www.khajurkart.com/.
+KhajurKart is an online retailer for dates, dry fruits, nuts, spices and gifting products, including listed gift hampers and Nikah pouches. The website's canonical public domain is https://www.khajurkart.com/.
 
 ## Public pages
 - Homepage: https://www.khajurkart.com/
