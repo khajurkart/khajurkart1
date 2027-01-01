@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import {
     Award,
@@ -29,35 +28,28 @@ const About = () => {
     const values = [
         {
             icon: Award,
-            title: 'Premium Quality',
+            title: 'Catalogue Products',
             description:
-                'We source only the finest dates, nuts, and spices from the best regions worldwide. Every product is carefully selected and quality checked.'
+                'KhajurKart is an online retailer of dates, dry fruits, nuts, spices, and gifting products listed in its catalogue. Product details are provided on the relevant product pages.'
         },
         {
             icon: Heart,
-            title: 'Customer First',
+            title: 'Customer Support',
             description:
-                'Your satisfaction is our priority. We strive to deliver excellence in every order with prompt support and care.'
+                'Contact KhajurKart support with questions about products or orders.'
         },
         {
             icon: Leaf,
-            title: 'Natural & Pure',
+            title: 'Product Information',
             description:
-                'All our products are 100% natural with no artificial additives or preservatives. Pure goodness in every bite.'
+                'Review each product page for its listed description, ingredients, size options, price, and availability.'
         },
         {
             icon: Users,
-            title: 'Trusted by Thousands',
+            title: 'Product Catalogue',
             description:
-                'Join our growing family of satisfied customers across India who trust KhajurKart for their daily needs.'
+                'Browse the current KhajurKart catalogue for dates, dry fruits, nuts, spices, and gifting products.'
         }
-    ];
-
-    const stats = [
-        { number: '100+', label: 'Happy Customers' },
-        { number: '50+', label: 'Premium Products' },
-        { number: '100%', label: 'Natural & Pure' },
-        { number: '5★', label: 'Average Rating' }
     ];
 
     return (
@@ -87,27 +79,8 @@ const About = () => {
                         </h1>
 
                         <p className="font-sans text-lg md:text-xl text-khajur-cream/80 max-w-2xl leading-relaxed">
-                            Your premium destination for the world's finest dates, dry fruits & spices — delivered fresh to your doorstep.
+                            KhajurKart is an online retailer offering dates, dry fruits, nuts, spices, and gifting products listed in its catalogue.
                         </p>
-                    </div>
-                </div>
-            </section>
-
-            {/* ===== STATS ===== */}
-            <section className="bg-khajur-gold py-12">
-                <div className="max-w-7xl mx-auto px-6 md:px-12">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-                        {stats.map((stat, index) => (
-                            <div key={index}>
-                                <p className="font-serif text-4xl font-bold text-khajur-primary mb-1">
-                                    {stat.number}
-                                </p>
-
-                                <p className="text-khajur-primary/70 text-sm uppercase tracking-widest">
-                                    {stat.label}
-                                </p>
-                            </div>
-                        ))}
                     </div>
                 </div>
             </section>
@@ -128,15 +101,15 @@ const About = () => {
 
                             <div className="space-y-5 text-khajur-dark/80 leading-relaxed">
                                 <p>
-                                    KhajurKart was born from a deep passion for bringing the finest quality dates, nuts, and spices to Indian households. We believe that everyone deserves access to premium, authentic products that taste exceptional and contribute to a healthier lifestyle.
+                                    KhajurKart offers an online catalogue of dates, dry fruits, nuts, spices, and gifting products. Review product pages for the details currently listed for each item.
                                 </p>
 
                                 <p>
-                                    Our journey began with a simple mission — to source the best dry fruits and spices from around the world and make them accessible at the best prices. We work with trusted suppliers to ensure every product meets our quality standards.
+                                    The catalogue includes product categories and item information that customers can review before ordering. Delivery details are confirmed according to order and destination.
                                 </p>
 
                                 <p>
-                                    Today, KhajurKart is committed to delivering not just products, but a promise of quality, authenticity, and excellence in every package.
+                                    KhajurKart shares product, price, size, and availability information on catalogue pages.
                                 </p>
                             </div>
 
@@ -170,10 +143,10 @@ const About = () => {
 
                             <div className="absolute -bottom-6 -left-6 bg-khajur-primary text-khajur-cream p-6 shadow-lg hidden md:block">
                                 <p className="font-serif text-3xl font-bold text-khajur-gold">
-                                    100%
+                                    Catalogue
                                 </p>
                                 <p className="text-sm mt-1">
-                                    Natural & Pure
+                                    Dates, dry fruits, nuts, spices & gifts
                                 </p>
                             </div>
                         </div>
@@ -292,7 +265,7 @@ const About = () => {
                             </h2>
 
                             <p className="font-sans text-lg md:text-xl max-w-3xl mx-auto leading-relaxed text-khajur-cream/80">
-                                To become India's most trusted destination for premium dry fruits, dates, and spices by consistently delivering exceptional quality, authentic products, and outstanding customer service — one package at a time.
+                                KhajurKart aims to make its online catalogue of dates, dry fruits, nuts, spices, and gifting products easy to explore, with current details provided on individual listings.
                             </p>
                         </div>
                     </div>
